@@ -1,0 +1,15 @@
+# CGE revision 2026 environment (tested 2026-11-13, Python 3.12.14).
+# torch must come from the CPU index:  --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+nibabel==5.5.0
+pandas==3.1.1
+matplotlib==3.11.2
+seaborn==0.13.2
+jupyter==1.1.1
+ipykernel==7.4.0
+nbconvert==7.17.2
+tabulate==0.9.0

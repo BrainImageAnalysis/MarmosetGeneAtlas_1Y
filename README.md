@@ -17,3 +17,16 @@ The segmentation model has a U-Net architecture and uses the contrastive loss an
 ## Registration
 We first register ISH gene images to backlit and blockface images within each marmoset. Aligned images are then registered to the [Brain/Minds Marmoset Connectivity Atlas](https://www.biorxiv.org/content/10.1101/2022.06.06.494999v1) template. 
 - [Skibbe, H., *et al.*, The Brain/MINDS Marmoset Connectivity Atlas: exploring bidirectional tracing and tractography in the same stereotaxic space, bioRxiv 2022.06.06.494999. doi: https://doi.org/10.1101/2022.06.06.494999 ](https://www.biorxiv.org/content/10.1101/2022.06.06.494999v1)
+
+## Repository layout
+Folders are named after what the code does.
+
+| Folder | Contents |
+|---|---|
+| `registration/` | `preprocessing/`: section images to NIfTI. `2D/`: registration of ISH sections to the backlit and blockface images of the same marmoset. `3D/`: 3D reconstruction and mapping to the template space. `skibbe_INR_3D_stack_align/` and `skibbe_dpw/`: stack alignment to the template with an implicit neural representation, and the library it uses (H. Skibbe). The notebooks and `regme_*.sh` scripts directly in `registration/` are the earlier version of the pipeline. |
+| `segmentation/` | Training (`202311_unet2d/`, `202311_unet3d/`, `202311_swinunetr2d_nohistogrammatching/`, `char_unet.py`, `contrastive_learning/CODE/`), inference (`inference/`, `contrastive_learning/INFERENCE/`), averaging of the model outputs (`meta_net/average_segs.ipynb`) and post-processing (`postprocessing/`). `unet_contrastiveloss.ipynb` and `unet_pretraining.ipynb` are the earlier version. |
+| `evaluation/` | `registration/landmarks/`: landmark-based registration error. `segmentation/`: Dice of the segmentation models and of a human annotator on neonatal sections. `interindividual_consistency/`: genes imaged in two marmosets. `preprocessed_slice_comparison/`: which sections were corrected by hand. `manual_corrections/`: runs 2D registration, segmentation and template mapping on a workstation (no SLURM) with and without the manual corrections, and compares the maps. |
+| `postprocessing/downstream/` | Analyses of the atlas. `1_CGE/`: correlated gene expression against distance. `2_NGS_comparison/`: comparison with regional bulk RNA-seq. `3_clustering_NMF/`: non-negative matrix factorization. `5_CRYM/`: striatal expression gradients. `6_TRACER/`: comparison with tracer data. `7_VISIUM/`: mapping of Visium spots to the template and comparison with ISH. |
+| `postprocessing/vis/` | Volume rendering. |
+| `checkpoints.tsv`, `supervised_training_splits.tsv` | List of the 50 trained segmentation models, and the image stacks used for training and testing in the supervised runs. |
+| `shimogori-cge-requirements.txt`, `shimogori-visium-requirements.txt` | Python environments of the CGE and Visium analyses. |

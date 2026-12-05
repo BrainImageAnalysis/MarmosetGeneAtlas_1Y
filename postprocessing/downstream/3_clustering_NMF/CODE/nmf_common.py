@@ -1,0 +1,132 @@
+"""Shared helpers for the 2026 revision of the NMF analysis (Fig. 2, clusters).
+
+Rebuilds the exact NMF input used for the figure in
+cluster_genes_4_nopca.ipynb (cells 3, 7, 24):
+
+  raw   : 237 BMCR-aligned gene expression volumes (left hemisphere,
+          128 x 225 x 230 voxels at 0.1 mm, values 0-2), from
+          1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/
+          0stpt_w_added_kmeans_regionbyregion_1_WHOLEBRAIN.npy
+  step 1: each gene z-scored across all voxels (population SD, torch float32)
+  step 2: the whole gene x voxel matrix min-max scaled to [0, 1] with ONE
+          global min and max (needed because NMF requires X >= 0)
+  NMF   : sklearn.decomposition.NMF(n_components=8), all other arguments at
+          their defaults (init='nndsvda', solver='cd', beta_loss='frobenius',
+          tol=1e-4, max_iter=200, no regularisation)
+"""
+import os
+import numpy as np
+
+DOWNSTREAM = '/home/username/projects_mnt/shimogori_adult/postprocessing/downstream'
+RAW = DOWNSTREAM + '/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/0stpt_w_added_kmeans_regionbyregion_1_WHOLEBRAIN.npy'
+SAVED_X = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/cluster_MIPs/OUT_4_koike/all_genes_norm_4nmf2.pt'
+ATLAS = DOWNSTREAM + '/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
+ATLAS_LUT = DOWNSTREAM + '/DATA/STPT_population_average-atlas_segmentation.txt'
+OUT = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/REVISION2026'
+VOL_SHAPE = (128, 225, 230)
+
+
+def build_X(cache=None):
+    """Return the 237 x 6,624,000 float32 NMF input, exactly as in the notebook."""
+    if cache and os.path.exists(cache):
+        return np.load(cache)
+    import torch
+    raw = torch.from_numpy(np.squeeze(np.load(RAW)))          # [237,128,225,230]
+    A = raw.view(raw.shape[0], -1)
+    means = A.mean(dim=1, keepdim=True)
+    stds = A.std(dim=1, keepdim=True, unbiased=False)
+    Z = (A - means) / (stds + 1e-32)
+    del A, raw
+    X = (Z - Z.min()) / (Z.max() - Z.min())
+    X = X.numpy()
+    if cache:
+        np.save(cache, X)
+    return X
+
+
+def downsample2(X):
+    """2x2x2 block mean of every gene volume (last odd slice along AP dropped)."""
+    V = X.reshape(X.shape[0], *VOL_SHAPE)[:, :, :224, :]
+    g, a, b, c = V.shape
+    return V.reshape(g, a // 2, 2, b // 2, 2, c // 2, 2).mean(axis=(2, 4, 6)).reshape(g, -1)
+
+
+# ---- brain-masked versions (2026-11-16, cluster_genes_7_nmf_brainmask_select_k.ipynb) -------------------
+MASK_FILE = '/home/username/projects_mnt/shimogori_adult/gene_avg_sym_2024_resliced_mask2.nii.gz'
+
+
+def load_brain_mask():
+    """Brain mask on the NMF grid: left hemisphere, AP slices 93-317 (same crop as the gene volumes).
+    Returns a boolean array of shape VOL_SHAPE."""
+    import nibabel as nib
+    m = np.asarray(nib.load(MASK_FILE).dataobj)[:, 93:318, :]
+    m = m[:m.shape[0] // 2] > 0
+    assert m.shape == VOL_SHAPE
+    return m
+
+
+def build_X_masked(mask, cache=None):
+    """NMF input restricted to brain voxels: 237 x n_brain float32.
+    Same steps as build_X, but every statistic uses brain voxels only:
+      each gene z-scored over the brain voxels (population SD), then the matrix min-max scaled to [0, 1]."""
+    if cache and os.path.exists(cache):
+        return np.load(cache)
+    raw = np.load(RAW, mmap_mode='r')                             # [237, 1, 128, 225, 230]
+    flat = mask.ravel()
+    X = np.empty((raw.shape[0], int(flat.sum())), np.float32)
+    for g in range(raw.shape[0]):
+        x = np.asarray(raw[g, 0], np.float64).ravel()[flat]
+        X[g] = (x - x.mean()) / (x.std() + 1e-32)
+    X -= X.min(); X /= X.max()
+    if cache:
+        np.save(cache, X)
+    return X
+
+
+def downsample2_masked(Xm, mask, min_frac=0.5):
+    """2x2x2 block mean over BRAIN voxels only (last odd AP slice dropped).
+    Xm: [rows, n_brain] in mask order. Blocks with fewer than min_frac*8 brain voxels are dropped.
+    Returns (Xd [rows, n_blocks_kept], keep [bool over the 64*112*115 block grid])."""
+    rows = Xm.shape[0]
+    m = mask[:, :224, :]
+    cnt = m.reshape(64, 2, 112, 2, 115, 2).sum(axis=(1, 3, 5)).ravel()
+    keep = cnt >= min_frac * 8
+    out = np.empty((rows, int(keep.sum())), np.float32)
+    flat = mask.ravel()
+    for r in range(rows):
+        v = np.zeros(flat.size, np.float32); v[flat] = Xm[r]
+        v = v.reshape(VOL_SHAPE)[:, :224, :]
+        s = v.reshape(64, 2, 112, 2, 115, 2).sum(axis=(1, 3, 5)).ravel()
+        out[r] = s[keep] / cnt[keep]
+    return out, keep
+
+
+def corr_rows(A, B):
+    A = np.asarray(A, np.float64); B = np.asarray(B, np.float64)   # float32 sums over ~1e6 voxels are inaccurate
+    A = A - A.mean(1, keepdims=True); B = B - B.mean(1, keepdims=True)
+    A /= np.linalg.norm(A, axis=1, keepdims=True) + 1e-30
+    B /= np.linalg.norm(B, axis=1, keepdims=True) + 1e-30
+    return A @ B.T
+
+
+def match(C):
+    """Hungarian matching on a correlation matrix; returns matched correlations."""
+    from scipy.optimize import linear_sum_assignment
+    r, c = linear_sum_assignment(-C)
+    return C[r, c], c
+
+
+def amari_instability(C):
+    """Amari-type dissimilarity of Wu et al. 2016 (PNAS 113:4290), 0 = identical."""
+    k = C.shape[0]
+    return (2 * k - C.max(0).sum() - C.max(1).sum()) / (2 * k)
+
+
+def cophenetic(consensus):
+    """Brunet et al. 2004 cophenetic correlation of a consensus matrix."""
+    from scipy.cluster.hierarchy import linkage, cophenet
+    from scipy.spatial.distance import squareform
+    D = 1 - consensus
+    np.fill_diagonal(D, 0)
+    d = squareform(D, checks=False)
+    return cophenet(linkage(d, 'average'), d)[0]
