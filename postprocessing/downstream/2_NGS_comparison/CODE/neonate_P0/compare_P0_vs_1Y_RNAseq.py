@@ -1,0 +1,143 @@
+"""Direct comparison of neonatal (P0) and 1Y bulk RNA-seq regional profiles.
+
+Uses the same steps as the NGS-vs-ISH notebook, applied to two RNA-seq datasets:
+  regional mean of the per-region samples (P0: 4, 1Y: 3) -> average L/R cortical pairs
+  -> 10 regions (R1_L1..R7_L7, TH, MB, CEC) -> divide each gene by its own max across 10 regions.
+Then:
+  panel-b style: region x region Pearson matrices across genes, one per age;
+  panel-c style: correlation of the 45 distinct region-pair values between ages;
+  per gene: Pearson/Spearman across the 10 regions between ages.
+Gene sets: (1) the 221 ISH genes from the main analysis; (2) sensitivity: all genes with
+regional mean >= 1 in at least one region in both ages (unique gene names only).
+Gene-panel bootstrap (B=2000) resamples genes; it is conditional on these samples,
+not a biological-replicate CI.
+Output: analysis_2026-11-18_ngs_crym_tracer/runs/2026-11-26_P0_vs_1Y_RNAseq (refuses to overwrite).
+"""
+from pathlib import Path
+import json
+import hashlib
+
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from scipy.stats import spearmanr
+
+HERE = Path(__file__).resolve().parent
+NGS = HERE.parents[1]
+DOWN = NGS.parent
+BASE = DOWN / 'analysis_2026-11-18_ngs_crym_tracer'
+OUT = BASE / 'runs/2026-11-26_P0_vs_1Y_RNAseq'
+MANIFEST = BASE / 'runs/2026-11-20_corrected_R3/ngs/tables/gene_manifest.csv'
+SOURCES = {'P0': (NGS / 'DATA/170407_CM_P0_samples.csv', ('s1', 's2', 's3', 's4')),
+           '1Y': (NGS / 'DATA/170407_CM_1Y_2026.csv', ('8F', '9F', '10F'))}
+SAMPLED = [f'{s}{i}' for s in ('L', 'R') for i in range(1, 8)] + ['MB', 'TH', 'CEC']
+REGIONS = ['R1_L1', 'R2_L2', 'R3_L3', 'R4_L4', 'R5_L5', 'R6_L6', 'R7_L7', 'TH', 'MB', 'CEC']
+SEED, BOOT = 20261126, 2000
+IL = np.tril_indices(10, -1)
+STYLE = {'font.family': 'sans-serif', 'font.sans-serif': ['Arimo', 'Arial', 'Liberation Sans', 'DejaVu Sans'],
+         'font.size': 7, 'axes.titlesize': 7, 'axes.labelsize': 7, 'xtick.labelsize': 6, 'ytick.labelsize': 6,
+         'legend.fontsize': 6, 'svg.fonttype': 'none', 'axes.spines.top': False, 'axes.spines.right': False,
+         'axes.linewidth': .6}
+
+
+def regional_means(path, labels):
+    cols = [f'{r}-{l}' for r in SAMPLED for l in labels]
+    df = pd.read_csv(path, usecols=['gene_short_name', *cols], low_memory=False)
+    df = df[~df.gene_short_name.duplicated(keep=False)].set_index('gene_short_name')
+    x = df[cols].astype(float)
+    assert np.isfinite(x.to_numpy()).all() and (x.to_numpy() >= 0).all()
+    m = pd.DataFrame({r: x[[f'{r}-{l}' for l in labels]].mean(axis=1) for r in SAMPLED})
+    ten = pd.DataFrame({f'R{i}_L{i}': (m[f'L{i}'] + m[f'R{i}']) / 2 for i in range(1, 8)})
+    for r in ('TH', 'MB', 'CEC'):
+        ten[r] = m[r]
+    return ten[REGIONS]
+
+
+def norm_rows(x):
+    return x / x.max(axis=1, keepdims=True)
+
+
+def network(x):
+    return np.corrcoef(x.T)
+
+
+def compare(a, b, rng):
+    ca, cb = network(a), network(b)
+    r = float(np.corrcoef(ca[IL], cb[IL])[0, 1])
+    boots = []
+    for _ in range(BOOT):
+        ix = rng.integers(0, len(a), len(a))
+        boots.append(np.corrcoef(network(a[ix])[IL], network(b[ix])[IL])[0, 1])
+    lo, hi = np.nanpercentile(boots, [2.5, 97.5])
+    pg_p = np.array([np.corrcoef(a[i], b[i])[0, 1] for i in range(len(a))])
+    pg_s = np.array([spearmanr(a[i], b[i]).statistic for i in range(len(a))])
+    return ca, cb, dict(network_r=r, boot_ci_lo=lo, boot_ci_hi=hi, B=BOOT,
+                        per_gene_pearson_median=float(np.nanmedian(pg_p)),
+                        per_gene_spearman_median=float(np.nanmedian(pg_s)),
+                        frobenius_difference=float(np.linalg.norm(ca - cb))), pg_p, pg_s
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=False)
+    for d in ('tables', 'figures', 'data'):
+        (OUT / d).mkdir()
+    raw = {k: regional_means(*v) for k, v in SOURCES.items()}
+    ish_genes = pd.read_csv(MANIFEST).gene.tolist()
+    both = raw['P0'].index.intersection(raw['1Y'].index)
+    expressed = [g for g in both if raw['P0'].loc[g].max() >= 1 and raw['1Y'].loc[g].max() >= 1]
+    sets = {'ISH_221_genes': ish_genes, 'expressed_both_ages_ge1': expressed}
+    rng = np.random.default_rng(SEED)
+    rows, figs = [], {}
+    for name, genes in sets.items():
+        a = norm_rows(raw['P0'].loc[genes].to_numpy())
+        b = norm_rows(raw['1Y'].loc[genes].to_numpy())
+        assert np.isfinite(a).all() and np.isfinite(b).all()
+        ca, cb, stats, pg_p, pg_s = compare(a, b, rng)
+        rows.append(dict(gene_set=name, n_genes=len(genes), **stats))
+        pd.DataFrame(dict(gene=genes, pearson_r=pg_p, spearman_r=pg_s)).to_csv(OUT / f'tables/per_gene_P0_vs_1Y_{name}.csv', index=False)
+        pd.DataFrame(ca, index=REGIONS, columns=REGIONS).to_csv(OUT / f'data/region_corr_P0_{name}.csv')
+        pd.DataFrame(cb, index=REGIONS, columns=REGIONS).to_csv(OUT / f'data/region_corr_1Y_{name}.csv')
+        figs[name] = (ca, cb, stats, pg_p)
+    for k, v in raw.items():
+        v.loc[ish_genes].to_csv(OUT / f'data/RNAseq_{k}_10region_means_ISH221.csv')
+    table = pd.DataFrame(rows)
+    table.to_csv(OUT / 'tables/P0_vs_1Y_summary.csv', index=False)
+    print(table.to_string())
+
+    with matplotlib.rc_context(STYLE):
+        mm = 1 / 25.4
+        fig, axes = plt.subplots(2, 4, figsize=(180 * mm, 85 * mm), gridspec_kw=dict(width_ratios=[1, 1, 1, 1]))
+        for row, (name, (ca, cb, stats, pg)) in enumerate(figs.items()):
+            for j, (c, t) in enumerate([(ca, 'P0 RNA-seq'), (cb, '1Y RNA-seq')]):
+                ax = axes[row, j]
+                im = ax.imshow(c, vmin=-1, vmax=1, cmap='jet', interpolation='nearest')
+                ax.set_xticks(range(10), REGIONS, rotation=90)
+                ax.set_yticks(range(10), REGIONS)
+                ax.set_title(f'{t}\n{name} (n={len(pg)})')
+            fig.colorbar(im, ax=axes[row, 1], shrink=.8, ticks=[-1, 0, 1])
+            ax = axes[row, 2]
+            ax.scatter(ca[IL], cb[IL], s=6, c='k', lw=0)
+            ax.plot([-1, 1], [-1, 1], ':', c='grey', lw=.6)
+            ax.set(xlim=(-1, 1), ylim=(-1, 1), xlabel='P0 region-pair r', ylabel='1Y region-pair r',
+                   title=f"r = {stats['network_r']:.3f} [{stats['boot_ci_lo']:.3f}–{stats['boot_ci_hi']:.3f}]")
+            ax.set_aspect('equal')
+            ax = axes[row, 3]
+            ax.hist(pg[np.isfinite(pg)], bins=np.linspace(-1, 1, 25), color='grey')
+            ax.axvline(np.nanmedian(pg), c='k', lw=.8)
+            ax.set(xlabel='Per-gene r (P0 vs 1Y, 10 regions)', ylabel='Genes',
+                   title=f'median {np.nanmedian(pg):.3f}')
+        fig.tight_layout()
+        for ext in ('png', 'svg'):
+            fig.savefig(OUT / f'figures/P0_vs_1Y_RNAseq.{ext}', dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    with open(OUT / 'results.json', 'x') as f:
+        json.dump(dict(summary=rows, seed=SEED,
+                       sources={k: dict(path=str(p), sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for k, (p, _) in SOURCES.items()},
+                       note='Gene-panel bootstrap is conditional on these samples; not a biological-replicate CI.'),
+                  f, indent=2, default=float)
+
+
+if __name__ == '__main__':
+    main()
