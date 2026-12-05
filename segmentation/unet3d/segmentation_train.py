@@ -99,7 +99,7 @@ plt.rcParams["figure.figsize"] = plt.rcParamsDefault["figure.figsize"]
 import sys
 sys.path.append("..")
 sys.path.append(".")
-sys.path.append('/home/username/shimogori/shimogori_adult/segmentation/202311_unet3d/')
+sys.path.append('/home/username/shimogori/shimogori_adult/segmentation/unet3d/')
 from train_util_get_files import (
     get_gene_list,
     train_test_split,

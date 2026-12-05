@@ -11,7 +11,7 @@ source /disk/soft/MODULES/init.sh
 source /etc/profile.d/modules.sh
 
 # run python script
-cd /home/username/shimogori/shimogori_adult/segmentation/202311_swinunetr2d_nohistogrammatching/
+cd /home/username/shimogori/shimogori_adult/segmentation/swinunetr2d_nohistogrammatching/
 srun python3 segmentation_train.py
 
 
