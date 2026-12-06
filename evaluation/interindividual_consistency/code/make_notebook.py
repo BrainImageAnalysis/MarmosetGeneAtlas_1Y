@@ -1,10 +1,22 @@
-"""Builds duplicate_gene_consistency.ipynb (plain json, no nbformat needed). Re-run after editing cells here."""
+"""Builds duplicate_gene_consistency.ipynb (plain json, no nbformat needed). Re-run after editing cells here.
+
+The text of every notebook cell is a string in this file: md(...) adds a markdown cell, code(...) a code cell, in
+the order of the calls. The notebook is the notebook version of duplicate_gene_consistency.py and
+volume_matched_metrics.py (see its first cell).
+
+Input:  none (the paths that the notebook reads are set in its "1. Config" cell).
+Output: duplicate_gene_consistency.ipynb next to this script (an existing file is replaced; cells have no outputs).
+Run:    python make_notebook.py
+"""
 import json, os
 
+# cells of the notebook, in order; md() appends a markdown cell and code() a code cell (leading and trailing newlines
+# of the text are removed)
 cells = []
 def md(s):   cells.append(dict(cell_type='markdown', metadata={}, source=s.strip('\n')))
 def code(s): cells.append(dict(cell_type='code', metadata={}, execution_count=None, outputs=[], source=s.strip('\n')))
 
+# ---- title cell
 md(r'''
 # Inter-individual consistency: same gene in two marmosets (3D `bmcr_map`)
 
@@ -26,6 +38,7 @@ All measures are 3D on the 0.1 mm BMCR grid and use `bmcr_map` (segmentation pro
 probabilities were already zeroed. Any threshold ≤ 0.3 therefore means "any non-zero voxel".
 ''')
 
+# ---- 1. Config: imports, paths, thresholds, coarse regions
 md('## 1. Config')
 code(r'''
 import os, re, time, json
@@ -74,6 +87,7 @@ REGION_NAMES = list(COARSE) + ['Unlabelled (in brain mask)']
 print(GENE_ROOT, ATLAS, OUT_NB, sep='\n')
 ''')
 
+# ---- 2. Load data: duplicate pairs, map loader and brain domain, maps of the marmosets involved
 md('## 2. Load data')
 code(r'''
 gene_of = lambda folder: folder.split('_1Y_')[0]
@@ -133,6 +147,7 @@ print(f'{len(vec)} maps in {time.time()-t0:.0f}s; empty: {list(info["map"][info.
 info.round(3)
 ''')
 
+# ---- 3. Metric functions: pair_metrics, volume-matched metrics, inputs of the L/R comparison
 md('## 3. Metric functions')
 code(r'''
 def _sym_dist(ca, cb, tree_a, tree_b):
@@ -224,6 +239,7 @@ def lr_inputs(v8):
             (np.argwhere(keep) * VOX_MM).astype(np.float32), reg_vol.ravel()[sel])
 ''')
 
+# ---- 4. Troubleshoot one pair: histograms, threshold sweep, projections, coronal slices, metric table
 md(r'''
 ## 4. Troubleshoot one pair
 Change `GENE`. Red = map A, green = map B, yellow = both.
@@ -296,6 +312,7 @@ for f, d in lr.items():
 tab.round(3)
 ''')
 
+# ---- 5. Threshold sweep for all pairs
 md('## 5. Threshold sweep, all pairs (whole brain)')
 code(r'''
 sw = pd.DataFrame({g: sweep(vec[r.map_a], vec[r.map_b]) for g, r in pairs.set_index('gene').iterrows()}).T
@@ -306,6 +323,7 @@ sw.to_csv(f'{OUT_NB}/threshold_sweep_pairs.csv')
 sw.round(2)
 ''')
 
+# ---- 6. Full run of all comparisons, or load the tables written by the scripts
 md(r'''
 ## 6. Full run or load
 `RUN_FULL = True` recomputes everything (same gene, different-gene null, L/R; ~30 min with 16 processes, fork
@@ -356,6 +374,7 @@ else:
 print(allc.shape, allvm.shape)
 ''')
 
+# ---- 7. Summaries: pooled per region, and per pair
 md('## 7. Summaries')
 code(r'''
 # pooled: same gene vs different-gene null vs L/R (regions: only where both maps express)
@@ -387,6 +406,7 @@ per_pair = pd.DataFrame(rows).set_index('gene')
 per_pair.round(3)
 ''')
 
+# ---- assemble the notebook (nbformat 4) and write it next to this script
 nb = dict(cells=cells, metadata=dict(kernelspec=dict(display_name='Python 3', language='python', name='python3'),
                                     language_info=dict(name='python')), nbformat=4, nbformat_minor=5)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'duplicate_gene_consistency.ipynb')

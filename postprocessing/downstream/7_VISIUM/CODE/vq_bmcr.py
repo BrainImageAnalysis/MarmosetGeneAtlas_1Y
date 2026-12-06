@@ -15,6 +15,9 @@ resampling subject_map through it reproduces bmcr_map (r = 0.95/0.94 for two R08
 R08_0478 genes).
 Nissl section index: Nissl/backlit sections are numbered 10000 + 12 k -> k (img_10588 -> 49; verified for 3922:
 fixed.nii.gz matches R08_0478 backlit stack section 49, Dice 0.971, neighbours 0.81-0.83).
+
+Imported (as vb) by the scripts 10, 11, 12, 16 and 17 and by vq_aua1.py. They use Patch (paths, spot table and scale
+of a patch), bmcr_gene_dirs, load_bmcr_map, sample_trilinear and BMCR_SHAPE.
 """
 import os, re, glob, zipfile
 import numpy as np, pandas as pd, nibabel as nib
@@ -24,12 +27,13 @@ import vq_common as v
 SPATIAL = f'{v.PROJ}/onishi_visium_mmtd01/MMTD-01/spatial_only'
 VISROOT = f'{v.PROJ}/onishi_visium_mmtd01/MMTD-01/visium_from_onishi'
 BMCR_Y0 = 93                       # first BMCR y slice covered by the warp grid
-SUBJ_SHAPE = (797, 90, 722)
-BMCR_SHAPE = (256, 356, 230)
+SUBJ_SHAPE = (797, 90, 722)        # subject stack (a0, a1 = section, a2), voxels
+BMCR_SHAPE = (256, 356, 230)       # BMCR template (x, y, z), voxels
 
 
 # ---------------------------------------------------------------- warp
 def load_warp(mid):
+    """Warp grid of marmoset `mid` (by_mid/<mid>/warp_g.tar.gz) as a float32 array (256, 225, 230, 3)."""
     p = f'{v.PROCESSED}/by_mid/{mid}/warp_g.tar.gz'
     z = zipfile.ZipFile(p)
     name = [n for n in z.namelist() if n.endswith('/data/0')][0]
@@ -45,6 +49,8 @@ class WarpInverter:
     """Subject voxel -> BMCR voxel, by local affine fits to the forward (BMCR -> subject) lookup near a section."""
 
     def __init__(self, mid, section_idx, half_width=3.0, a1_scale=6.0, k=40):
+        """Keep the warp grid points that map within half_width sections of section_idx and index them with a KD-tree
+        (section axis multiplied by a1_scale). k: number of neighbours used for each local affine fit."""
         S = grid_to_subject(load_warp(mid))
         sel = np.abs(S[..., 1] - section_idx) <= half_width
         self.bmcr = np.argwhere(sel).astype(float); self.bmcr[:, 1] += BMCR_Y0
@@ -79,6 +85,7 @@ class WarpInverter:
 
 # ---------------------------------------------------------------- patches
 PFC_DIR = f'{SPATIAL}/0mappfcnissl_to_0478marm-aligned_space'
+# patch folders in SPATIAL: the folders whose name starts with 3 or 4
 ALL_PATCHES = sorted(d for d in os.listdir(SPATIAL) if d[:1] in '34' and os.path.isdir(f'{SPATIAL}/{d}'))
 
 
@@ -98,10 +105,11 @@ class Patch:
         self.name = name
         self.dir = f'{SPATIAL}/{name}'
         self.reg = f'{self.dir}/registration'
-        sid = name.split('_')[0]
+        sid = name.split('_')[0]                                 # sample number, e.g. 3922: finds the Space Ranger folder
         self.visium = [d for d in sorted(glob.glob(f'{VISROOT}/{sid}*')) if os.path.isdir(d)][0] + '/'
         h5 = sorted(glob.glob(self.visium + '*filtered_feature_bc_matrix.h5'))
         self.h5 = h5[0]
+        # section of R08_0478 on which the patch is registered: img_<number> in 0readme.txt (PFC patches: 10000)
         readme = open(f'{self.dir}/0readme.txt').read()
         fx = f'{self.dir}/fixed.nii.gz'
         self.pfc = os.path.islink(fx) and '0mappfcnissl' in os.readlink(fx)
@@ -123,6 +131,8 @@ class Patch:
             self.fixed_path = self.section_path = fp
 
     def transform(self):
+        """Saved registration as (A 2x2, centre c, translation t), mapping FIXED -> MOVING: registration/Transform.txt,
+        or else the registration/Transform*.mat file without '(-)' in its name."""
         txt = glob.glob(f'{self.reg}/Transform.txt')
         if txt:
             return v.read_itk_affine2d(txt[0])
@@ -133,6 +143,7 @@ class Patch:
         return par[:9].reshape(3, 3)[:2, :2], fix[:2], par[9:11]
 
     def scalefactors(self):
+        """Space Ranger scale factors of this patch (spatial/scalefactors_json.json)."""
         import json
         return json.load(open(self.visium + 'spatial/scalefactors_json.json'))
 
@@ -142,10 +153,12 @@ class Patch:
         return v.um_per_fullres_px(pos.pxl_row.values, pos.pxl_col.values)
 
     def positions(self):
+        """Spot table of this patch indexed by barcode: in_tissue, array_row, array_col, pxl_row, pxl_col (full-res px)."""
         return pd.read_csv(self.visium + 'spatial/tissue_positions_list.csv', header=None,
                            names=['barcode', 'in_tissue', 'array_row', 'array_col', 'pxl_row', 'pxl_col']).set_index('barcode')
 
     def spots_to_fixed(self, pxl_row, pxl_col):
+        """Visium full-res pixel coords -> fixed (section) pixel coords (i, j) through the saved registration."""
         s = self.scalefactors()['tissue_lowres_scalef']
         A, c, t = self.transform()
         return v.move_to_fixed(np.c_[pxl_row * s, pxl_col * s] * self.move_spacing, A, c, t)
@@ -157,27 +170,34 @@ class Patch:
 
     @property
     def mapped_section(self):
+        """Subject section index used for the mapping: section_idx, or MIN_COVERED_SECTION if section_idx is below it."""
         return max(self.section_idx, self.MIN_COVERED_SECTION)
 
     @property
     def ap_gap_sections(self):
+        """Number of sections between the section of the patch and the section used for the mapping."""
         return self.mapped_section - self.section_idx
 
     def fixed_to_subject(self, ij):
+        """Fixed pixel coords (i, j) (N,2) -> subject stack voxel (a0 = j, a1 = mapped section, a2 = i) (N,3)."""
         return np.c_[ij[:, 1], np.full(len(ij), float(self.mapped_section)), ij[:, 0]]
 
 
 # ---------------------------------------------------------------- ISH sampling in BMCR
 def bmcr_gene_dirs():
+    """ISH stack folders (vq_common.gene_dirs) that contain a bmcr_map.nii.gz."""
     return [d for d in v.gene_dirs() if os.path.exists(f'{d}/bmcr_map.nii.gz')]
 
 
 def load_bmcr_map(d):
+    """ISH segmentation map of the stack folder d in BMCR space, float32 scaled to 0..1 (divided by 255 when the
+    stored maximum is above 1.5)."""
     a = np.asarray(nib.load(f'{d}/bmcr_map.nii.gz').dataobj).astype(np.float32)
     return a / 255.0 if a.max() > 1.5 else a
 
 
 def sample_trilinear(vol, B):
+    """Trilinear values of the volume vol at the voxel coordinates B (N,3); NaN outside the volume."""
     from scipy.ndimage import map_coordinates
     return map_coordinates(vol, B.T, order=1, mode='constant', cval=np.nan)
 

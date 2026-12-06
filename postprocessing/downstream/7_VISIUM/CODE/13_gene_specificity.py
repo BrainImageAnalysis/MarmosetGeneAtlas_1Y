@@ -2,6 +2,10 @@
 maps of other genes? (No random placements; the registration is fixed.)
 
 usage: python 13_gene_specificity.py            (AuA1 patches 3922 and 3851; similarity and affine registrations)
+       visium_aua1_pipeline.ipynb runs it (Step 3).
+
+Inputs (read through vq_aua1): outputs/bmcr/<patch>/spots_bmcr_<reg>.csv from 10_tobmcr_quick.py, the Visium count
+matrices of the two patches and the bmcr_map of every ISH stack.
 
 For each patch and registration:
   1. Visium: log-normalised expression, smoothed over spots (sigma 100 um), for every gene that has an ISH stack.
@@ -13,7 +17,8 @@ For each patch and registration:
 Summary per patch/registration: median same-gene rho, median other-gene rho, Mann-Whitney test (same > other),
 median percentile, fraction of genes above the 50th / 90th percentile.
 Outputs (outputs/aua1/): gene_specificity_<patch>_<reg>.csv (one row per same-gene pair),
-                         gene_specificity_summary.csv, rho_matrix_<patch>_<reg>.csv.gz (Visium gene x ISH map)
+                         gene_specificity_summary.csv, rho_matrix_<patch>_<reg>.csv.gz (Visium gene x ISH map),
+                         ish_at_spots_<patch>_<reg>.npz (the ISH values of item 2, cached)
 """
 import warnings
 warnings.filterwarnings('ignore')
@@ -37,6 +42,7 @@ for patch, animal in va.PATCHES.items():
         Rv = va.rank_matrix(Xs[ok]); Ri = va.rank_matrix(Y[ish_info].to_numpy()[ok])
         RHO = pd.DataFrame(Rv.T @ Ri / ok.sum(), index=vg, columns=ish_info)      # Spearman rho matrix
         RHO.to_csv(f'{va.OUT_A}/rho_matrix_{patch}_{reg}.csv.gz')
+        # same-gene rho and its percentile among the ISH maps of other genes (gene symbol = stack name before '_1Y_')
         sym_of = {c: c.split('_1Y_')[0].upper() for c in ish_info}
         rows = []
         for r in info.itertuples():
@@ -48,6 +54,7 @@ for patch, animal in va.PATCHES.items():
                              percentile=float((other < same).mean() * 100)))
         S = pd.DataFrame(rows).sort_values('percentile', ascending=False)
         S.to_csv(f'{va.OUT_A}/gene_specificity_{patch}_{reg}.csv', index=False)
+        # summary of this patch and registration
         other_all = np.concatenate([RHO.loc[g, [c for c in ish_info if sym_of[c] != g.upper()]].dropna().to_numpy()
                                     for g in vg])
         summary.append(dict(patch=patch, animal=animal, registration=reg, n_spots=int(ok.sum()),

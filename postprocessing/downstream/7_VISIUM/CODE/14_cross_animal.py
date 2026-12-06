@@ -1,6 +1,11 @@
 """Cross-animal reproducibility of the Visium-ISH concordance (AuA1: 3922 = animal 724, 3851 = animal 725).
 
 usage: python 14_cross_animal.py            (run 13_gene_specificity.py first)
+       visium_aua1_pipeline.ipynb runs it (Step 4).
+
+Inputs: outputs/aua1/gene_specificity_<patch>_<reg>.csv, rho_matrix_<patch>_<reg>.csv.gz and the ISH cache
+ish_at_spots_<patch>_<reg>.npz (13_gene_specificity.py), outputs/bmcr/<patch>/spots_bmcr_<reg>.csv (10_tobmcr_quick.py)
+and the Visium count matrices of the two patches (read through vq_aua1).
 
 Three questions, answered for each registration (similarity = main text, affine = supplementary):
   A. Figure genes: the seven Figure 5 marker genes - rho (Visium vs ISH, same gene) in each animal.
@@ -50,6 +55,7 @@ for reg in va.REGS:
     FG = pd.DataFrame(fg); FG.to_csv(f'{va.OUT_A}/cross_animal_figure_genes_{reg}.csv', index=False)
 
     # ---------- C: Visium vs Visium across animals on overlapping spots
+    # spot positions in the coronal plane (BMCR x, z in voxels; 1 voxel = 0.1 mm)
     PA = va.spots_bmcr(A_PATCH, reg).loc[adA.obs_names][['bmcr_x', 'bmcr_z']].to_numpy()
     PB = va.spots_bmcr(B_PATCH, reg).loc[adB.obs_names][['bmcr_x', 'bmcr_z']].to_numpy()
     nb = cKDTree(PB).query_ball_point(PA, r=3.0)                        # 3851 spots within 0.3 mm of each 3922 spot

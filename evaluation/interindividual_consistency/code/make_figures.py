@@ -5,6 +5,8 @@ Supplementary figures for the inter-individual consistency analysis.
   figures/S_summary.(pdf|png)        whole-brain Dice, volume-matched Dice, 95th-pct distance:
                                      different-gene null vs same gene in 2 animals vs L/R of the same map
   figures/S_pairs_all.(pdf|png)      one row per duplicate gene pair (9 rows)
+  figures/S_pairs_concordant.(pdf|png), S_pairs_discordant.(pdf|png)
+                                     the same rows in two figures (the genes listed in main() / the other genes)
   figures/pairs/<GENE>.(pdf|png)     the same row as a stand-alone figure
 
 Each pair row: single coronal, sagittal and axial slices through the BMCR volume, showing the two maps
@@ -20,6 +22,10 @@ Reads outputs/*.csv written by duplicate_gene_consistency.py + volume_matched_me
             pairs that still have a duplicate. Writes to figures/lr_filtered_<T>/ (the unfiltered figures in
             figures/ are not overwritten).
 Array axes (checked with atlas label centroids): axis0 low = left, axis1 low = posterior, axis2 low = ventral.
+Positions in mm are relative to the centre of the volume (0.1 mm voxels).
+
+Run:  python make_figures.py [--lr-min T]     (after duplicate_gene_consistency.py and volume_matched_metrics.py;
+                                               --lr-min also needs lr_quality_filter.py)
 """
 import argparse, os, sys
 import matplotlib; matplotlib.use('Agg')
@@ -43,16 +49,20 @@ C_NULL = '#b5b5b5'      # different-gene null
 C_LR = '#222222'        # L/R reference (open marker)
 MAG, GRN = np.array([1.0, 0.0, 1.0]), np.array([0.0, 0.85, 0.0])
 
+# column of the comparison tables, axis label, axis limits (None = log axis from 0.1 to 25 mm)
 METRICS = [('dice_t50', 'Dice (p ≥ 0.5)', (0, 1)),
            ('vm_dice', 'Volume-matched Dice', (0, 1)),
            ('dist_p95_t50', '95th-pct distance (mm, log)', None)]
 
 
 def full_id(m):
+    """Marmoset ID from its number: '329' -> 'R00_0329', any other number -> 'R08_0<number>'."""
     return f'R00_0{m}' if m == '329' else f'R08_0{m}'
 
 
 def load_tables():
+    """-> (w, pairs). w: the whole-brain rows of all_comparisons.csv with vm_dice of
+    all_comparisons_volume_matched.csv added; pairs: duplicate_gene_pairs.csv."""
     a = pd.read_csv(os.path.join(OUT, 'all_comparisons.csv'), dtype={'mid_a': str, 'mid_b': str})
     v = pd.read_csv(os.path.join(OUT, 'all_comparisons_volume_matched.csv'), dtype={'mid_a': str, 'mid_b': str})
     w = a[a.region == 'Whole brain'].merge(v[v.region == 'Whole brain'][['kind', 'map_a', 'map_b', 'vm_dice']],
@@ -74,6 +84,8 @@ def region_edges(reg3, dom3):
 
 
 def overlay(a2, b2, dom2, edge2):
+    """RGB image of a slice. Grey levels: outside the brain 0.04, brain domain 0.22, region outlines 0.45.
+    Map A magenta, map B green, both white. All arguments are 2D boolean arrays."""
     img = np.full(a2.shape + (3,), 0.04)
     img[dom2] = 0.22
     img[edge2] = 0.45
@@ -84,6 +96,8 @@ def overlay(a2, b2, dom2, edge2):
 
 
 def pick_slices(a3, b3):
+    """Slice index per orientation with the most voxels expressing in either map: coronal (axis 1), sagittal
+    (axis 0, first half only) and axial (axis 2)."""
     u = a3 | b3
     half = u.shape[0] // 2
     return dict(coronal=int(np.argmax(u.sum((0, 2)))),
@@ -92,6 +106,8 @@ def pick_slices(a3, b3):
 
 
 def draw_slices(fig, spec, a3, b3, dom3, edge3, labels=True):
+    """Draw the coronal, sagittal and axial slice of a pair side by side into spec, each with its slice number (and,
+    with labels=True, the view name and the position in mm) and orientation letters."""
     s = pick_slices(a3, b3)
     views = [('coronal', lambda v: v[:, s['coronal'], :].T, 'coronal'),
              ('sagittal', lambda v: v[s['sagittal'], :, :].T, 'sagittal (left hemisphere)'),
@@ -121,6 +137,8 @@ def draw_slices(fig, spec, a3, b3, dom3, edge3, labels=True):
 
 
 def draw_metric_strips(fig, spec, w, p, show_legend=False, legend_y=0.92):
+    """Draw one strip per metric of METRICS into spec: the value of pair p (diamond), its different-gene null (grey
+    dots, random vertical jitter) and the L/R value of each of its two maps (open circles)."""
     nul = w[(w.kind == 'null_diff_gene') & (w.mid_a == p.mid_a) & (w.mid_b == p.mid_b)]
     same = w[(w.kind == 'same_gene') & (w.gene_a == p.gene)].iloc[0]
     lr = w[(w.kind == 'lr_same_map') & w.map_a.isin([p.map_a, p.map_b])]
@@ -153,6 +171,8 @@ def draw_metric_strips(fig, spec, w, p, show_legend=False, legend_y=0.92):
 
 
 def pair_title(p, info):
+    """Title of a pair: gene, the two marmosets with their map ids, and the % of the brain domain with p >= 0.5 in
+    each map."""
     pa = 100 * info.loc[p.map_a, 'n_vox_t50'] / N_DOM
     pb = 100 * info.loc[p.map_b, 'n_vox_t50'] / N_DOM
     return (f'{p.gene}   magenta: {full_id(p.mid_a)} ({p.map_a.split("_1Y_")[1]}), {pa:.1f}% of brain   ·   '
@@ -161,6 +181,8 @@ def pair_title(p, info):
 
 # --------------------------------------------------------------------------- summary
 def summary_figure(w, pairs):
+    """S_summary: one panel per metric of METRICS with a box plot (box = quartiles, whiskers = 5th and 95th
+    percentile) and the single values of the three groups; the same-gene pairs are labelled with the gene name."""
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6))
     groups = [('null_diff_gene', 'Different genes,\nsame 2 animals'),
               ('same_gene', 'Same gene,\n2 animals'),
@@ -216,11 +238,14 @@ def summary_figure(w, pairs):
 
 
 # --------------------------------------------------------------------------- main
+# brain domain, loaded when this module is imported (make_coronal_figures.py uses it too); N_DOM = its number of voxels
 D = base.Domain()
 N_DOM = len(D.idx)
 
 
 def apply_lr_filter(w, pairs, t):
+    """Keep only the maps with L/R Dice >= t (outputs/lr_all_maps.csv): comparisons with a dropped map are removed, and
+    the null and the L/R reference are restricted to the pairs that remain. Returns (w, pairs)."""
     lr = pd.read_csv(os.path.join(OUT, 'lr_all_maps.csv'))
     keep = set(lr['map'][lr.lr_dice_t50 >= t])
     w = w[w.map_a.isin(keep) & w.map_b.str.replace(' (mirrored)', '', regex=False).isin(keep)]
@@ -236,6 +261,7 @@ def apply_lr_filter(w, pairs, t):
 
 
 def main():
+    """Make the summary figure, one figure per pair and the combined figures."""
     global FIG
     ap = argparse.ArgumentParser(); ap.add_argument('--lr-min', type=float, default=None)
     args = ap.parse_args()
@@ -247,6 +273,7 @@ def main():
     info = pd.read_csv(os.path.join(OUT, 'maps_used.csv')).set_index('map')
     summary_figure(w, pairs)
 
+    # brain domain and outlines of the coarse regions
     dom3 = D.vol
     reg3 = np.full(D.shape, len(base.REGION_NAMES) - 1, np.int8)
     for r, labels in enumerate(base.COARSE.values()):
@@ -277,6 +304,7 @@ def main():
 
 
 def combined(sub, name, maps, w, info, dom3, edge3):
+    """Figure with one row per pair of sub (slices and metric strips) and one legend -> figures/<name>.(pdf|png)."""
     sub = sub.reset_index(drop=True)
     row_h = 1.75
     H = row_h * len(sub) + 0.35

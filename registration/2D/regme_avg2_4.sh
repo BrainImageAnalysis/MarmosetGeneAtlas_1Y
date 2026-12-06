@@ -5,6 +5,25 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
 #SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+
+# Backlit section to blockface section, SyN with the shrink factors 4, 2 and 1, with the ANTs command-line
+# programs. antsApplyTransforms first writes PRETRAFO as one displacement field
+# (ODIR/trafo/trafo_<FNAME>_merged.nii.gz); antsRegistration starts from it; antsApplyTransforms writes the image.
+# Same transform, metrics and resolution levels as the transform type ish_2d_bl_2_4 of registration/myregfun4.py,
+# which the notebooks of this folder run through call_regme_bl_avg2_4_antspy2.sh.
+# The notebooks of this folder do not call this script. registration/regme_avg2_4.sh holds the same commands;
+# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_avg2_4.sh
+#
+# Environment variables:
+#   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz
+#   FNAME     name of the section, without extension
+#   PRETRAFO  transform to start from
+#   BF        fixed image (reference grid of the output only, not part of the metric)
+#   BL1       moving image
+#   FIL       fixed image: registered section of the state before, smoothed across sections
+#   BL0, BL2  fixed images: registered sections before and after this one, from the state before
+#   STATE, REF_BL   printed or stored only, not used by the commands
+
 echo $HOSTNAME 
 
 
@@ -79,13 +98,19 @@ if true; then
 fi
 
 
-###
-               #--transform SyN[ 0.05,3,0 ] \             # gradientStep, updateGradientFieldVarianceinVoxelSpace, totalGradientFieldVarianceinVoxelSpace
-               # -m Mattes[$FIL,$MOVE,1] \
-               # -m Mattes[$BL0,$MOVE,0.5] \
-               # -m Mattes[$BL2,$MOVE,0.5] \
-               # -c [1000x1000x1000, 1.e-50, 500] \       # --convergence
-               # -s 4x2x1\                                # --smoothing-sigmas
-               # -f 4x2x1                                  # --shrink-factors
-               # -r, --initial-moving-transform initialTransform
-               # -o, --output outputTransformPrefix
+# Options of antsRegistration used above:
+#   -d                           image dimension
+#   --float 1                    single precision
+#   --write-composite-transform  write one transform file (<prefix>Composite.h5)
+#   --initial-moving-transform   a transform file, or [fixed,moving,1]: start by matching the centres of mass
+#   -o                           prefix of the output transform
+#   --transform                  Rigid[gradient step], Affine[gradient step] or
+#                                SyN[gradient step, update field variance, total field variance] (voxels)
+#   -m                           metric: Mattes[fixed image, moving image, weight]
+#   -c                           [iterations per level, convergence threshold, convergence window]
+#   -s                           smoothing sigma per level
+#   -f                           shrink factor per level (the resolution is divided by it)
+# Options of antsApplyTransforms used above:
+#   -i  input (moving) image     -o  output image, or [file,1] to write the transform as a displacement field
+#   -r  reference image          -n  interpolation
+#   -t  transform                --default-value  value outside the moving image

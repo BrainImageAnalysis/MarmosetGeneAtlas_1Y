@@ -3,7 +3,7 @@
 Coronal-section figures: marmoset A map, marmoset B map and their overlay, side by side, at three coronal
 levels per gene pair. Writes only to figures/coronal_sections/.
 
-CALCR is excluded. Maps with a curated QC flag (revision2026/map_qc/map_qc_notes.tsv, status 'caution') get the
+CALCR is excluded. Maps with a curated QC flag (map_qc_notes.tsv, path in QC_TSV; qc_status 'caution') get the
 issue written after their map id (e.g. "472-8; tissue-processing artefacts"). In the combined figures the
 anterior section is on the left and the pairs with a flagged map are the bottom rows. Gene names are lower-case
 italic; all text is Liberation Sans (metric-compatible with Arial), 6–8 pt, kept as editable text in PDF
@@ -21,7 +21,11 @@ Coronal levels per pair: the 20th, 50th and 80th percentile along the A/P axis o
 either map. Array axis 1: low = posterior, so higher slice numbers / positive mm are more anterior.
 mm are relative to the centre of the volume, not bregma.
 
-Run:  ~/projects_mnt/.venv/bin/python make_coronal_figures.py
+Reads outputs/duplicate_gene_pairs.csv and maps_used.csv (duplicate_gene_consistency.py), outputs/lr_all_maps.csv
+(lr_quality_filter.py), the bmcr_map of both maps of every pair, the brain mask and atlas (through make_figures.py)
+and the QC table QC_TSV.
+
+Run:  ~/projects_mnt/.venv/bin/python make_coronal_figures.py     (no arguments)
 """
 import os, sys
 import matplotlib; matplotlib.use('Agg')
@@ -38,18 +42,19 @@ plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Liberatio
 
 OUT = base.OUT_DEFAULT
 FIG = os.path.join(os.path.dirname(OUT), 'figures', 'coronal_sections')
-LR_MIN = 0.3
-EXCLUDE = {'CALCR'}
+LR_MIN = 0.3             # lr_pass in coronal_slices_used.csv: both maps of the pair have an L/R Dice >= LR_MIN
+EXCLUDE = {'CALCR'}      # gene pairs that are not shown
 BOTTOM = ['CDH2', 'CDH8', 'IAPP']      # pairs with a flagged map, shown below the clean pairs in this order
 QC_TSV = '/home/username/projects_mnt/shimogori_adult/revision2026/map_qc/map_qc_notes.tsv'
 ISSUE_TEXT = {'low_staining': 'low staining', 'tissue_processing_artifact': 'tissue-processing artefacts',
               'pattern_discordant': 'atypical staining pattern'}
+# map folder name -> issue text, for the maps with qc_status 'caution'
 _qc = pd.read_csv(QC_TSV, sep='\t')
 QC_LABEL = {r.record: ', '.join(ISSUE_TEXT.get(i.strip(), i.strip()) for i in r.qc_issues.split(';'))
             for r in _qc.itertuples() if r.qc_status == 'caution'}
-QUANTILES = (0.2, 0.5, 0.8)
-FS_SMALL, FS_MID, FS_BIG = 6, 7, 8
-COL_A, COL_B = mf.MAG * 0.8, mf.GRN * 0.75
+QUANTILES = (0.2, 0.5, 0.8)             # A/P quantiles of the expressing voxels at which the coronal slices are taken
+FS_SMALL, FS_MID, FS_BIG = 6, 7, 8      # font sizes (pt)
+COL_A, COL_B = mf.MAG * 0.8, mf.GRN * 0.75   # colours of the text that names marmoset A and marmoset B
 EXTS = ('pdf', 'svg', 'png')
 
 
@@ -61,6 +66,7 @@ def coronal_levels(a3, b3):
 
 
 def panel(a2, b2, dom2, edge2, which):
+    """RGB image of one slice: only map A (which = 'A'), only map B ('B') or both (any other value)."""
     z = np.zeros_like(a2)
     if which == 'A':
         return mf.overlay(a2, z, dom2, edge2)
@@ -70,6 +76,7 @@ def panel(a2, b2, dom2, edge2, which):
 
 
 def draw(ax, img, lr=False):
+    """Show a panel without ticks and frame; lr=True writes L and R in the lower corners."""
     ax.imshow(img, origin='lower', interpolation='nearest')
     ax.set_xticks([]); ax.set_yticks([])
     for sp in ax.spines.values(): sp.set_visible(False)
@@ -86,6 +93,7 @@ def gene_line(fig, x, y, gene, rest, size, weight='normal'):
 
 
 def legend(fig, y):
+    """Colour legend (marmoset A, marmoset B, both) at the top left, at figure height y."""
     h = [Line2D([], [], marker='s', ls='', color=mf.MAG, ms=5, label='marmoset A (p ≥ 0.5)'),
          Line2D([], [], marker='s', ls='', color=mf.GRN, ms=5, label='marmoset B (p ≥ 0.5)'),
          Line2D([], [], marker='s', ls='', color='white', mec='#999999', ms=5, label='both')]
@@ -94,28 +102,35 @@ def legend(fig, y):
 
 
 def mm(k, n):
+    """Position (mm) of slice k of n slices, relative to the centre of the volume."""
     return (k - n / 2) * base.VOX_MM
 
 
 def sid(m):
+    """Map id: the part of the map folder name after '_1Y_' (<marmoset number>-<compartment>)."""
     return m.split('_1Y_')[1]
 
 
 def sid_qc(m):
+    """Map id, followed by the QC issue text if the map is flagged."""
     return f'{sid(m)}; {QC_LABEL[m]}' if m in QC_LABEL else sid(m)
 
 
 def pct(info, m):
+    """Voxels of map m with p >= 0.5 as a percentage of the brain domain."""
     return 100 * info.loc[m, 'n_vox_t50'] / mf.N_DOM
 
 
 def save(fig, path):
+    """Save the figure as pdf, svg and png (300 dpi) and close it."""
     for ext in EXTS:
         fig.savefig(f'{path}.{ext}', dpi=300)
     plt.close(fig)
 
 
 def pair_figure(p, a3, b3, ks, ctx, info):
+    """Figure of one pair -> pairs/<gene>: rows = the coronal slices ks (anterior on top), columns = marmoset A | B |
+    overlay. a3, b3: binarised maps; ctx = (brain domain, region outlines, crop)."""
     dom3, edge3, crop = ctx
     cols = [('A', f'A: {mf.full_id(p.mid_a)} ({sid_qc(p.map_a)})', COL_A),
             ('B', f'B: {mf.full_id(p.mid_b)} ({sid_qc(p.map_b)})', COL_B),
@@ -123,6 +138,7 @@ def pair_figure(p, a3, b3, ks, ctx, info):
     fig, axes = plt.subplots(3, 3, figsize=(5.2, 4.6), gridspec_kw=dict(wspace=0.03, hspace=0.05,
                              left=0.08, right=0.99, top=0.86, bottom=0.01))
     for r, k in enumerate(ks):
+        # coronal slice k, cropped; transposed so that L/R (axis 0) is horizontal and D/V (axis 2) vertical
         t = lambda v: v[:, k, :][crop].T
         for c, (w, title, col) in enumerate(cols):
             ax = axes[r, c]
@@ -139,6 +155,8 @@ def pair_figure(p, a3, b3, ks, ctx, info):
 
 
 def combined(sub, name, maps, ctx, info):
+    """Figure with one row per pair of sub -> <name>: three coronal levels (anterior on the left), each shown as
+    marmoset A | B | overlay. maps: {gene: (a3, b3, ks)}."""
     dom3, edge3, crop = ctx
     sub = sub.reset_index(drop=True)
     row_h = 1.12
@@ -171,6 +189,7 @@ def combined(sub, name, maps, ctx, info):
 
 
 def main():
+    """Make the figure of every pair, coronal_slices_used.csv and the two combined figures."""
     os.makedirs(os.path.join(FIG, 'pairs'), exist_ok=True)
     pairs = pd.read_csv(os.path.join(OUT, 'duplicate_gene_pairs.csv'), dtype=str)
     pairs = pairs[~pairs.gene.isin(EXCLUDE)].reset_index(drop=True)
@@ -178,6 +197,7 @@ def main():
     lr = pd.read_csv(os.path.join(OUT, 'lr_all_maps.csv'))
     keep = set(lr['map'][lr.lr_dice_t50 >= LR_MIN])
 
+    # brain domain, outlines of the coarse regions, and the crop of the coronal panels
     D = mf.D
     dom3 = D.vol
     reg3 = np.full(D.shape, len(base.REGION_NAMES) - 1, np.int8)
@@ -189,6 +209,7 @@ def main():
     crop = (slice(max(0, x[0] - 3), x[-1] + 4), slice(max(0, z[0] - 3), z[-1] + 4))
     ctx = (dom3, edge3, crop)
 
+    # per pair: binarise the two maps (p >= 0.5), choose the slices, draw the pair figure
     maps, rows = {}, []
     for _, p in pairs.iterrows():
         a3 = base.load_map(p.map_a) >= 128
@@ -202,6 +223,7 @@ def main():
         print('done', p.gene, ks, flush=True)
     pd.DataFrame(rows).to_csv(os.path.join(FIG, 'coronal_slices_used.csv'), index=False)
 
+    # combined figures: pairs without a flagged map first, then the flagged pairs in the order of BOTTOM
     clean = pairs[~pairs.map_a.isin(QC_LABEL) & ~pairs.map_b.isin(QC_LABEL)]
     flagged = pairs.set_index('gene').loc[[g for g in BOTTOM if g in set(pairs.gene)]].reset_index()
     combined(pd.concat([clean, flagged[flagged.gene == 'CDH2']]), 'S_coronal', maps, ctx, info)

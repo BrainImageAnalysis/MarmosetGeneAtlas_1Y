@@ -1,4 +1,20 @@
-"""Apply a 3D transform to an image stack (linear interpolation)."""
+"""Apply a 3D transform to a section stack and resample it on the grid of a reference volume.
+
+`align_gene_2_bmcabl` and `align_gene_2_bmcabl_tsure` in `ISH_3D_recon_adult-3D.ipynb` use it for the stacks `img`,
+`imgR`, `imgG` and `imgB` of each gene compartment. They submit `call_apply_avg3D_01_antspy.sh`, which runs this
+script.
+
+Command line:
+    python apply_avg3D_01_antspy.py --POSTTRAFO <transform> --REF_N <reference.nii> --MOVE_N <stack.nii.gz> --OUT <out.nii.gz>
+
+    --POSTTRAFO   transform, read with `ants.read_transform`
+    --REF_N       reference volume that defines the output grid
+    --MOVE_N      stack that is transformed
+    --OUT         file to write
+
+The stack is read with a voxel spacing of (1, 1, 3) and the reference with (1, 1, 1); both are scaled to the range
+0 to 1 (`iMath Normalize`). The interpolation is linear.
+"""
 import ants
 import os
 import sys
@@ -13,6 +29,7 @@ ants.registration = myreg
 
 
 def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
+    """Transform the stack MOVE_N onto the grid of REF_N with POSTTRAFO and write it to OUT."""
 
     MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 3)), 'Normalize')
     REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
@@ -25,6 +42,7 @@ def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
 
 
 def main():
+    """Read the command-line arguments and call `run_reg`."""
 
     parser = argparse.ArgumentParser(description='2d ish to bl registration state 2')
     parser.add_argument('--POSTTRAFO', action='store', dest='POSTTRAFO')

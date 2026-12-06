@@ -5,6 +5,19 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/charissa/ISH_reg_pipeline/log/slurm.out  
 #SBATCH -e /disk/charissa/ISH_reg_pipeline/log/slurm.error  
+
+# ISBI 2023 pipeline: apply the transform of the 2D registration of a gene section to its segmentation. No
+# registration is computed.
+# Called by align_ish_seg in ISH_2Dreg_slurm_isbi.ipynb, which submits one SLURM job per section and passes the
+# environment variables:
+#   BL1       image to transform: the segmentation of the section
+#   BF        the backlit section that is nearest to the section, from the smoothed stack of the last state of the
+#             backlit registration (defines the grid of the output)
+#   PRETRAFO  transform of state 2 of the registration of the gene section
+#   ODIR      output folder of this state; FNAME: file name of the section without extension
+#   BL0, BL2, FIL, REF_BL and STATE are passed as well; they are not used.
+# Writes the transformed segmentation ${ODIR}/img/${FNAME}.nii.gz (linear interpolation, value 1 outside the image).
+
 echo $HOSTNAME 
 
 
@@ -52,21 +65,8 @@ if true; then
 fi
 
 
-### antsRegistration, from manpages ###
-# --float  Use 'float' instead of 'double' for computations.
-#  -o, --output outputTransformPrefix
-# -m, metric
-# -c, --convergence MxNxO
-# -s, --smoothing-sigmas MxNxO... Specify  the sigma of gaussian smoothing at each level (vox)
-# -f -f, --shrink-factors MxNxO... Specify  the  shrink  factor  for the virtual domain (typically the fixed image) at each level.
-
-### antsApplyTransforms, from manpages ###
-# -v, --verbose 0/1, verbose output
-# -d, --dimensionality 2/3/4. forces the image to be treated a specified dimensional image
-# --float 0/1, use float instead of double for computations
-# -i, --input inputFileName 
-# -o, --output warpedOutputFileName 
-# -r, --reference-image imageFileName. For warping input images, the reference image defines the spacing, origin, size, and direction of the output warped image. 
-# -n, --interpolation Linear, NearestNeighbor, Gaussian, etc.
-# -t, --transform
-
+# Options of antsApplyTransforms used above:
+#   -d 2  image dimension        -v 1  verbose output        --float 1  compute with float, not double
+#   -i  image to transform          -r  reference image (defines the grid of the output)
+#   -o  output image                -n  interpolation
+#   -t  transform                   --default-value  value of pixels outside the input image

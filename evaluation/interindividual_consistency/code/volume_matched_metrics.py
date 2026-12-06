@@ -17,6 +17,11 @@ Same comparison set as the main script (same gene, different-gene null, left vs 
 Whole brain + coarse regions (regions: vm_dice restricted to region with the whole-brain N-matched masks;
 directional distances from sparse-map voxels in the region to the dense map anywhere).
 
+Reads   ../outputs/duplicate_gene_pairs.csv and all_comparisons.csv (written by duplicate_gene_consistency.py; they
+        give the list of comparisons) and the bmcr_map of every map in that list.
+Writes  ../outputs/all_comparisons_volume_matched.csv (one row per comparison and region) and
+        summary_by_pair_volume_matched.csv (per duplicate pair and region: value, median of its null, L/R mean).
+
 Run:  ~/projects_mnt/.venv/bin/python volume_matched_metrics.py   (reads/writes ../outputs)
 """
 import multiprocessing as mp, os, sys, time
@@ -30,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import duplicate_gene_consistency as base  # noqa: E402
 
 OUT = base.OUT_DEFAULT
-_G = {}
+_G = {}   # data shared with the worker processes: domain (Domain) and vec ({map folder: uint8 vector})
 
 
 def top_n_mask(v, n):
@@ -42,6 +47,9 @@ def top_n_mask(v, n):
 
 
 def vm_metrics(a8, b8, coords, region):
+    """a8, b8: uint8 vectors (probability * 255) over the same domain; coords: (n, 3) voxel positions in mm; region:
+    region index per voxel. Returns one row for the whole brain and one per region with vm_dice, the directional
+    distances (mm, sparser map -> denser map) and the voxel counts. Values from fewer than MIN_VOX voxels are NaN."""
     na, nb = int((a8 >= 128).sum()), int((b8 >= 128).sum())
     n = min(na, nb)
     ma, mb = top_n_mask(a8, n), top_n_mask(b8, n)
@@ -67,10 +75,13 @@ def vm_metrics(a8, b8, coords, region):
     return rows
 
 
+# initializer of the worker processes: store the shared data in _G
 def _init(c): _G.update(c)
 
 
 def _job(args):
+    """One between-animal comparison, args = (kind, map folder a, map folder b) -> the rows of vm_metrics with the
+    kind, map, gene and marmoset columns added."""
     kind, fa, fb = args
     D = _G['domain']
     rows = vm_metrics(_G['vec'][fa], _G['vec'][fb], D.coords, D.region)
@@ -81,6 +92,7 @@ def _job(args):
 
 
 def _lr_job(folder):
+    """First half along axis 0 against the mirrored second half of the same map (as in duplicate_gene_consistency.py)."""
     D = _G['domain']
     vol = np.zeros(D.shape, np.uint8); vol.ravel()[D.idx] = _G['vec'][folder]
     dom = D.vol | D.vol[::-1]
@@ -99,9 +111,11 @@ def _lr_job(folder):
 
 
 def main():
+    """Compute the volume-matched measures for every comparison of all_comparisons.csv and write the two tables."""
     t0 = time.time()
     pairs = pd.read_csv(os.path.join(OUT, 'duplicate_gene_pairs.csv'), dtype={'mid_a': str, 'mid_b': str})
     prev = pd.read_csv(os.path.join(OUT, 'all_comparisons.csv'), dtype={'mid_a': str, 'mid_b': str})
+    # the same between-animal comparisons as in all_comparisons.csv, and the L/R comparison of each duplicate map
     jobs = prev[(prev.region == 'Whole brain') & (prev.kind != 'lr_same_map')][['kind', 'map_a', 'map_b']]
     jobs = [tuple(x) for x in jobs.itertuples(index=False)]
     lr_jobs = list(pairs.map_a) + list(pairs.map_b)
@@ -125,6 +139,7 @@ def main():
     df = df[lead + [c for c in df.columns if c not in lead]]
     df.to_csv(os.path.join(OUT, 'all_comparisons_volume_matched.csv'), index=False)
 
+    # summary per duplicate pair and region
     summ = []
     for _, p in pairs.iterrows():
         nul = df[(df.kind == 'null_diff_gene') & (df.mid_a == p.mid_a) & (df.mid_b == p.mid_b)]

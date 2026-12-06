@@ -72,6 +72,17 @@ in direction, i.e. the ANTs-human distance mostly reflects annotator scatter.
 Statistics: tests use image-level means (paired Wilcoxon signed-rank); CIs use a hierarchical
 bootstrap (resample brains, then images). Per-region tests are Holm-corrected.
 
+Inputs and outputs
+------------------
+Reads   <data-root>/<marmoset>/<gene folder>/<set>/marmoset_landmarks_<rater>.ano.json, one file per rater; the
+        rater ANTS holds the ANTs landmarks. If present, <data-root>/<marmoset>/<gene folder>/gene_org.nii.gz is
+        read for its voxel size (printed only).
+Writes  to ../results/<set>/ (or --out): rater_copy_check.csv, unmoved_points.csv, pairwise_distances_um.csv,
+        median_per_landmark.csv, best_pair_per_landmark.csv, consensus_per_landmark.csv,
+        correction_diagnostic_by_region.csv, summary_overall.csv, summary_per_axis.csv, summary_by_region.csv,
+        run_log.txt (the printed text) and, unless --no-figures, fig1_median_consensus, fig2_per_region,
+        fig3_per_image_paired and fig4_best_pair_secondary (.png and .svg).
+
 Usage
 -----
   python landmark_displacement.py                          # landmarks/ (22 points, 13 regions)
@@ -89,7 +100,7 @@ from scipy import stats
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA = os.path.normpath(os.path.join(HERE, '../../../data_shared/2022_adult_run1_from_nora'))
 DEFAULT_OUT = os.path.normpath(os.path.join(HERE, '../results'))
-PIPELINE = 'ANTS'
+PIPELINE = 'ANTS'        # rater name of the ANTs landmarks (file marmoset_landmarks_ANTS.ano.json)
 AXES = ('x', 'y', 'z')   # y = section (through-plane) axis in gene_org space
 UM = 1000.0              # mm -> µm, applied after differencing
 getcontext().prec = 50
@@ -123,11 +134,13 @@ def retry(fn, *a, tries=8, **k):
 
 
 def read_json_decimal(path):
+    """Read a JSON file with every number parsed as Decimal (all digits are kept)."""
     with open(path) as fh:
         return json.load(fh, parse_float=Decimal, parse_int=Decimal)
 
 
 def clean_name(name):
+    """Landmark name without HTML tags and entities, with single spaces."""
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', name))).strip()
 
 
@@ -139,7 +152,8 @@ def region_of(landmark):
 
 
 def load(data_root, subset):
-    """-> mm[(mid, gene)][rater][landmark] = float64 xyz (mm); dec[...] = Decimal xyz (mm)."""
+    """-> mm[(mid, gene)][rater][landmark] = float64 xyz (mm); dec[...] = Decimal xyz (mm);
+    number of files used; names of the files that were skipped. Exits if a coordinate loses digits as float64."""
     mm, dec = defaultdict(dict), defaultdict(dict)
     files = sorted(glob.glob(os.path.join(data_root, '*', '*', subset, 'marmoset_landmarks_*.ano.json')))
     if not files:
@@ -175,6 +189,7 @@ def load(data_root, subset):
 
 
 def voxel_size(data_root, images):
+    """Voxel size (µm; x, y, z) of gene_org.nii.gz for each image that has one. {} if nibabel is not installed."""
     try:
         import nibabel as nib
     except ImportError:
@@ -211,6 +226,7 @@ def find_copies(mm, humans_all):
 
 # ----------------------------------------------------------------------------- stats
 def holm(pvals):
+    """Holm-adjusted p-values, in the order of the input."""
     p = np.asarray(pvals, float)
     adj, running = np.empty_like(p), 0.0
     for rank, i in enumerate(np.argsort(p)):
@@ -230,6 +246,8 @@ def hier_boot(groups, stat, n_boot, rng):
 
 
 def wilcoxon(x, y):
+    """Paired two-sided Wilcoxon signed-rank test on the pairs without NaN -> (statistic, p).
+    (nan, 1.0) with fewer than 2 pairs or when all differences are 0."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     ok = ~(np.isnan(x) | np.isnan(y))
     x, y = x[ok], y[ok]
@@ -240,6 +258,7 @@ def wilcoxon(x, y):
 
 
 def describe(v):
+    """Statistics of the values that are not NaN: n, mean, SD, median, quartiles, 90th percentile, maximum."""
     v = np.asarray(v, float)
     v = v[~np.isnan(v)]
     return dict(n=len(v), mean=v.mean(), sd=v.std(ddof=1), median=np.median(v),
@@ -275,6 +294,7 @@ def geometric_median(pts, tol=1e-12, max_iter=10000):
     return m
 
 
+# all 2^n sign patterns (+1 / -1 per annotator) for n = 2 .. 11 annotators
 SIGNS = {n: np.array(list(itertools.product([1.0, -1.0], repeat=n))) for n in range(2, 12)}
 
 
@@ -284,12 +304,15 @@ def signflip_null(offsets):
 
 
 def nan_corr(a, b):
+    """Pearson r of the pairs without NaN; NaN with fewer than 3 pairs."""
     ok = ~(np.isnan(a) | np.isnan(b))
     return np.corrcoef(a[ok], b[ok])[0, 1] if ok.sum() > 2 else np.nan
 
 
 # ----------------------------------------------------------------------------- main
 def main():
+    """Load the landmarks, run the checks, compute the analyses M, N, A, A', B and C for every image and landmark,
+    and write the tables, run_log.txt and the figures (see the top of this file)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--data-root', default=DEFAULT_DATA)
     ap.add_argument('--set', default='landmarks', choices=['landmarks', 'annotations'],
@@ -313,6 +336,7 @@ def main():
     log = []
 
     def say(*a):
+        """Print a line and keep it for run_log.txt."""
         s = ' '.join(str(x) for x in a)
         print(s)
         log.append(s)
@@ -357,6 +381,9 @@ def main():
     say(f'  {len(regions)} regions (left + right combined): '
         + '; '.join(f'{r} <- ' + ' + '.join(repr(landmarks[i]) for i in reg_idx[r]) for r in regions))
 
+    # images used: those with the ANTs landmarks and at least --min-humans annotators.
+    # P[image][rater] = (L, 3) float64 array in mm; PD = the same coordinates as Decimal. The L landmarks are in the
+    # order of `landmarks`.
     images, P, PD = [], {}, {}
     for img, rs in sorted(mm.items()):
         hs = [h for h in humans if h in rs]
@@ -402,6 +429,8 @@ def main():
                       for li in range(L))
         say(f'  closest human point to its ANTs point: {closest:.3f} µm')
 
+    # --- all analyses, per image and landmark
+    # rec[measure] = (images x landmarks) array in µm; NaN where fewer than --min-humans annotators are left
     rec = defaultdict(lambda: np.full((len(images), L), np.nan))
     long_rows, A_rows, B_rows, M_rows = [], [], [], []
     NULLS = {}
@@ -413,6 +442,7 @@ def main():
         X = np.stack([R[h] for h in hs])  # (H, L, 3) mm
         A = R[PIPELINE]                   # (L, 3) mm
 
+        # every pair of raters (ANTs included): distance per landmark, as float64 and as exact Decimal
         for a, b in itertools.combinations([PIPELINE] + hs, 2):
             for li in range(L):
                 dmm = R[a][li] - R[b][li]
@@ -422,6 +452,7 @@ def main():
                 um_flag = any(unmoved[img][hs.index(r), li] for r in (a, b) if r != PIPELINE)
                 long_rows.append([*img, landmarks[li], *reg_side[li], a, b, *(dmm * UM), exact, um_flag])
 
+        # the analyses, one landmark (one side) at a time
         for li in range(L):
             lm, (reg, side) = landmarks[li], reg_side[li]
             valid = [h for h in range(len(hs)) if not (args.drop_unmoved and unmoved[img][h, li])]
@@ -566,16 +597,20 @@ def main():
     by_brain = [np.array([i for i, img in enumerate(images) if img[0] == b]) for b in brains]
 
     def img_mean(k):
+        """Mean over the landmarks of measure k, one value per image."""
         with np.errstate(all='ignore'):
             return np.nanmean(G[k], 1)
 
     def boot(k1, k2=None, kind='diff'):
+        """95% CI (hierarchical bootstrap) of the mean of measure k1 over the images or, with k2, of the mean difference
+        k1 - k2 (kind='diff') or of the ratio of the means (kind='ratio')."""
         cols = [img_mean(k1)] + ([img_mean(k2)] if k2 else [])
         groups = [np.stack([c[idx] for c in cols], 1) for idx in by_brain]
         f = {None: lambda a: np.nanmean(a[:, 0]), 'diff': lambda a: np.nanmean(a[:, 0] - a[:, 1]),
              'ratio': lambda a: np.nanmean(a[:, 0]) / np.nanmean(a[:, 1])}[kind if k2 else None]
         return hier_boot(groups, f, args.n_boot, rng)
 
+    # code, name, measure of ANTs, measure of the annotators, and the labels of the two measures
     comparisons = [
         ('M_loo', 'median consensus, leave-one-out (PRIMARY)', 'M_ants_loo', 'M_human_loo',
          'ANTs -> geometric median of the other n-1 annotators',
@@ -618,6 +653,7 @@ def main():
     say(f'\nANTs TRE vs consensus of all humans: mean {t["mean"]:.0f} ± {t["sd"]:.0f} µm '
         f'[95% CI of mean {lo:.0f}-{hi:.0f}], median {t["median"]:.0f}, p90 {t["p90"]:.0f}, max {t["max"]:.0f}')
 
+    # C: Williams index, from the image-level mean distances D between raters
     num, den = [], []
     for ii, img in enumerate(images):
         R = P[img]
@@ -625,6 +661,7 @@ def main():
         keep = ~unmoved[img] if args.drop_unmoved else np.ones((len(hs), L), bool)
 
         def D(a, b):
+            """Mean distance (µm) between raters a and b in this image, over the landmarks kept for both."""
             m = np.ones(L, bool)
             for r in (a, b):
                 if r != PIPELINE:
@@ -641,6 +678,8 @@ def main():
 
     # sign-flip test aggregated over images: per cell draw one of its 2^n null values
     def mc_signflip(cells, n_mc=args.n_boot):
+        """cells: list of (image index, landmark index). Returns the observed mean |ANTs -> median| (µm), the mean of the
+        null and the one-sided Monte Carlo p-value."""
         if not cells:
             return np.nan, np.nan, np.nan
         obs = np.mean([G['M_ants_full'][c] for c in cells])
@@ -727,6 +766,8 @@ C_ANTS, C_HUM = '#2a78d6', '#eb6834'
 
 
 def figures(out, G, regions, region_values, NULLS):
+    """Write fig1 to fig4 (png and svg) to out. G: {measure: (images x landmarks) array in µm}; region_values: function
+    of main(); NULLS: {(image index, landmark index): sign-flip null distances in µm}."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -736,15 +777,18 @@ def figures(out, G, regions, region_values, NULLS):
                          'text.color': INK, 'savefig.facecolor': SURF})
 
     def style(ax):
+        """Grid behind the data."""
         ax.grid(True, color=GRID, lw=0.6)
         ax.set_axisbelow(True)
 
     def save(fig, name):
+        """Save the figure as <name>.png and <name>.svg in out and close it."""
         for ext in ('png', 'svg'):
             fig.savefig(os.path.join(out, f'{name}.{ext}'), dpi=200, bbox_inches='tight')
         plt.close(fig)
 
     def ecdf(ax, v, c, lab):
+        """Empirical cumulative distribution of v (NaN left out) with a dot at the median; the label gives the median."""
         v = np.sort(np.asarray(v, float)[~np.isnan(v)])
         ax.step(v, np.arange(1, len(v) + 1) / len(v), where='post', color=c, lw=2,
                 label=f'{lab} (median {np.median(v):.0f} µm)')

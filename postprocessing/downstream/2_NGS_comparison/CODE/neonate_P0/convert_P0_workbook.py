@@ -7,6 +7,8 @@ The workbook headers repeat the region name for each of its four samples (L1, L1
 Here they are labelled by position, e.g. L1-s1 ... L1-s4. The workbook's own *_average columns are
 kept for checking only: the script asserts each equals the mean of its four samples.
 Uses only the standard library + numpy/pandas (no openpyxl needed). Cached cell values are read.
+Run: python convert_P0_workbook.py (no arguments). The output is read by NGS_vs_ISH_neonate_P0.ipynb,
+compare_P0_vs_1Y_RNAseq.py and fix_excel_gene_names.py.
 """
 from pathlib import Path
 import re
@@ -24,11 +26,13 @@ DST = DATA / '170407_CM_P0_samples.csv'
 SHEET = 'Sheet5'
 REGIONS = [f'{s}{i}' for s in ('L', 'R') for i in range(1, 8)] + ['MB', 'TH', 'CEC']
 N_SAMPLES = 4
+# XML namespaces of the workbook files
 M = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
 
 
 def col_index(ref):
+    """Zero-based column index of a cell reference such as 'AB12'."""
     n = 0
     for ch in re.match('[A-Z]+', ref).group():
         n = n * 26 + ord(ch) - 64
@@ -36,6 +40,11 @@ def col_index(ref):
 
 
 def read_sheet(path, name):
+    """Read the cached cell values of the worksheet `name`.
+
+    Returns (header row, data rows). Each row is a list over all columns; empty cells are None and
+    numbers are kept as text.
+    """
     with zipfile.ZipFile(path) as z:
         strings = [''.join(e.itertext()) for e in ET.fromstring(z.read('xl/sharedStrings.xml')).findall(M + 'si')]
         wb = ET.fromstring(z.read('xl/workbook.xml'))
@@ -61,6 +70,7 @@ def read_sheet(path, name):
 
 
 def main():
+    """Check the layout of the worksheet, label the sample columns by position and write the CSV."""
     if DST.exists():
         sys.exit(f'{DST} exists; refusing to overwrite.')
     header, body = read_sheet(SRC, SHEET)
@@ -75,6 +85,7 @@ def main():
     num = names[1:]
     df[num] = df[num].astype(float)  # a blank cell would become NaN and fail the checks below
     assert df.gene_short_name.notna().all()
+    # Checks: every sample value is present and not negative; every workbook average is the mean of its samples.
     samples = df[names[1:1 + len(expected)]].to_numpy()
     assert np.isfinite(samples).all() and (samples >= 0).all(), 'missing or negative sample value'
     for r in REGIONS:

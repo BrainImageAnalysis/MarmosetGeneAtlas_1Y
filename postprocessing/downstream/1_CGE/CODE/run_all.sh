@@ -2,6 +2,29 @@
 # Full CGE run: one ISH stack per gene (cge_gene_exclusions_onestack.txt), d_max = A-P extent.
 # Inputs (parcellations, gene matrices) are read only. Outputs: OUTPUTS/onestack/ and VIS/onestack/.
 # Nothing in OUTPUTS/fullvox_ninit5, VIS/fullvox_ninit5 or VIS/FOR_MANUSCRIPT is written.
+#
+# Usage: bash run_all.sh        (no arguments)
+# Needs the environment ~/.venvs/shimogori-cge with the Jupyter kernel shimogori-cge (env/setup_env.sh), and the
+# parcellations and gene matrices made by make_anat_parcellations.py.
+# Steps, in this order (set -e: the script stops at the first step that fails):
+#   B1        run_cge_vs_distance.py --atlas anat_stpt300 --reparc
+#                                              CGE_vs_distance.ipynb for the primary parcellation, with its section 9
+#                                              (re-parcellation from voxels) -> OUTPUTS/onestack/anat_stpt300/
+#   B2        run_cge_vs_distance.py --atlas all
+#                                              the same notebook for every other registered parcellation
+#                                              -> OUTPUTS/onestack/<atlas>/ and OUTPUTS/onestack/summary_all_atlases.csv
+#             In B1 and B2 a parcellation that already has OUTPUTS/onestack/<atlas>/results.json is skipped.
+#   C1        CGE_connectivity_sensitivity.ipynb
+#                                              lambda without the parcels that are split into pieces; results and the
+#                                              executed notebook -> OUTPUTS/onestack/connectivity_sensitivity/
+#   figures   make_figures.py                  summary table -> OUTPUTS/onestack/summary/; F1-F4, Fig. 3 panels, parcellation
+#                                              checks and copies of the primary run's figures -> VIS/onestack/
+#             export_parcellations_nifti.py    every parcellation as NIfTI -> OUTPUTS/onestack/parcellations/nifti/
+#             make_figures_print_layout.py     print-size figures -> VIS/onestack/print_layout/; PC scores and loadings
+#                                              -> OUTPUTS/onestack/pc_maps/
+#             make_model_figures.py            decay-model figures -> VIS/onestack/model_comparison/
+#             Fig3_print_layout.ipynb          Fig. 3 in the layout chosen in the notebook, written by the notebook under
+#                                              VIS/onestack/; executed copy -> VIS/onestack/print_layout/Fig3_print_layout_executed.ipynb
 set -e
 cd "$(dirname "$0")"
 PY=~/.venvs/shimogori-cge/bin/python

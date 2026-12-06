@@ -13,6 +13,9 @@ stack built the same way on that grid is warped with the composite onto the temp
 Warping the backlit img.nii.gz with this code reproduces out/01_backlit/3D/img_2_STPT_8bit.nii.gz within one uint8 step
 (corr 0.99987) inside y 70..318; that file is zero outside that band (the padded slices), so the same band is kept here
 (Y_BAND).
+
+Imported by rerun_seg.py (command bmcr) and map2BMCR_rerun.py; it is not run on its own. The data folders are set with
+the environment variables SHIMO_DATA (ISH_reg_pipeline_data) and SHIMO_INR (skibbe_database/ISH).
 """
 import os
 import numpy as np
@@ -20,19 +23,22 @@ import numpy as np
 MNT = os.path.expanduser("~/projects_mnt/")
 DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")
 INR = os.environ.get("SHIMO_INR", MNT + "skibbe_database/ISH/")
-PAD = 20
+PAD = 20                    # copies of the first and of the last slice added at each end of the stack
 Y_BAND = (70, 319)          # template-grid y slices kept (as in img_2_STPT_8bit.nii.gz of R08_0457)
 
 
 def bl3d_dir(mid):
+    """Folder with the 3D backlit stack (img.nii.gz) and its ANTs transform of marmoset `mid`."""
     return f"{DATA}{mid}/out/01_backlit/3D/"
 
 
 def has_inr(mid, warp="INR/stack/warp_g.tar.gz"):
+    """True if the INR warp file of marmoset `mid` exists."""
     return os.path.exists(f"{INR}{mid}/{warp}")
 
 
 def has_ants(mid):
+    """True if the ANTs composite transform and the 3D backlit stack of marmoset `mid` exist."""
     d = bl3d_dir(mid)
     return os.path.exists(d + "trafo_01_Composite.h5") and os.path.exists(d + "img.nii.gz")
 
@@ -47,15 +53,19 @@ def ants_to_template(slices, mid, template):
     H, W = slices[0].shape
     if bl.shape != (W, n + 2 * PAD, H):
         raise SystemExit(f"stack {(W, n + 2 * PAD, H)} does not match the backlit 3D grid {bl.shape} of {d}img.nii.gz")
+    # stack on the backlit 3D grid (W, n + 2 * PAD, H), axis 1 = section axis: slices in reverse order, each rot90(k=3)
     v = np.zeros((W, n + 2 * PAD, H), dtype=np.float32)
     for fi, t in enumerate(slices):
         v[:, n - fi - 1 + PAD, :] = np.rot90(t, k=3)
+    # fill the PAD slices at each end with copies of the first and of the last slice
     v[:, :PAD, :] = v[:, PAD, None, :]
     v[:, PAD + n:, :] = v[:, PAD + n - 1, None, :]
+    # warp to the template grid with the composite transform (linear interpolation, 0 outside the stack)
     mv = ants.from_numpy(v, origin=bl.origin, spacing=bl.spacing, direction=bl.direction)
     fx = ants.image_read(template)
     w = ants.apply_transforms(fixed=fx, moving=mv, transformlist=[d + "trafo_01_Composite.h5"],
                               interpolator="linear", defaultvalue=0).numpy().astype(np.float32)
+    # zero outside Y_BAND
     w[:, :Y_BAND[0], :] = 0
     w[:, Y_BAND[1]:, :] = 0
     return w

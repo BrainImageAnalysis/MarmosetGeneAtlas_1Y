@@ -22,6 +22,7 @@ from nbclient import NotebookClient
 HERE = os.path.dirname(os.path.abspath(__file__))
 NB = os.path.join(HERE, 'CGE_vs_distance.ipynb')
 RESDIR = os.environ.get('CGE_RESDIR', os.path.normpath(os.path.join(HERE, '../OUTPUTS/onestack')))   # results folder (one ISH stack per gene)
+# every parcellation registered in the DATASETS cell of the notebook, in the order used by --atlas all
 ALL = ['anat_stpt300', 'anat_stpt200', 'anat_bma300', 'anat_bma200', 'anat_mbm300', 'anat_mbm200', 'anat_mbca300', 'anat_mbca200',
        'anat_stpt300_cortex', 'anat_stpt300_subcortex', 'anat_stpt_subcortex300', 'anat_stpt_cortex300',  # boundaries respected (used)
        'stpt300', 'stpt200', 'bma300', 'bma200', 'mbm300', 'mbm200', 'mbca300', 'mbca200',  # comparison: region boundaries ignored
@@ -29,6 +30,10 @@ ALL = ['anat_stpt300', 'anat_stpt200', 'anat_bma300', 'anat_bma200', 'anat_mbm30
 
 
 def run(atlas, fast, overwrite, reparc):
+    """Execute CGE_vs_distance.ipynb for one parcellation and save the executed copy as
+    <RESDIR>/<atlas>/CGE_vs_distance_<atlas>.ipynb. The settings reach the notebook as environment variables
+    (CGE_ATLAS, CGE_FAST, CGE_OVERWRITE, CGE_REPARC). Nothing runs if <RESDIR>/<atlas>/results.json exists and
+    `overwrite` is False."""
     out = os.path.join(RESDIR, atlas)
     if os.path.exists(os.path.join(out, 'results.json')) and not overwrite:
         print(f'[skip] {atlas}: results exist (use --overwrite)'); return
@@ -46,6 +51,8 @@ def run(atlas, fast, overwrite, reparc):
 
 
 def summary():
+    """Collect the 'summary' entry of every <RESDIR>/*/results.json into <RESDIR>/summary_all_atlases.csv (one row per
+    parcellation) and print one line per parcellation."""
     rows = []
     for f in sorted(glob.glob(os.path.join(RESDIR, '*', 'results.json'))):
         r = json.load(open(f))

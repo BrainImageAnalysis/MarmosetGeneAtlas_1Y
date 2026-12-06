@@ -9,6 +9,10 @@ Parcels are coloured by greedy graph colouring of their 3D adjacency, so touchin
 white lines mark STPT atlas region boundaries.
 Width 180 mm; Arial-compatible (Arimo/Liberation Sans) text at 6–8 pt, kept as editable SVG text.
 Inputs are read only (anat_stpt300, its cache and NIfTI copy: OUTPUTS/fullvox_ninit5).
+The stpt300 parcellation is read from OUTPUTS/OUTPUTS_2024-2/stpt_300/, the region boundaries from the STPT
+segmentation in downstream/DATA/resliced_2024/.
+Run: cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python make_supp_parcellation_combined.py   (no arguments; the script
+stops if the svg already exists)
 Output: VIS/onestack/parcellation_checks/supp_parcellation_combined.{svg,pdf,png}
 and a copy of each in VIS/FOR_MANUSCRIPT (an existing file is not overwritten).
 """
@@ -33,7 +37,7 @@ SRC = {'anat_stpt300': f'{RESDIR}/parcellations/anat_stpt300/parcellation.npy',
 OUTDIR = f'{ROOT}/VIS/onestack/parcellation_checks'
 MSDIR = f'{ROOT}/VIS/FOR_MANUSCRIPT'
 STEM = 'supp_parcellation_combined'
-MM = 1 / 25.4
+MM = 1 / 25.4  # inches per mm
 VOX = 0.1  # mm
 PALETTE = ['#4E79A7', '#F28E2B', '#59A14F', '#B07AA1', '#E15759', '#76B7B2', '#EDC948', '#9C755F', '#FF9DA7', '#8CD17D', '#A0CBE8', '#D4A6C8']
 BG = '#EDEDED'
@@ -42,6 +46,8 @@ STYLE = {'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Arimo', 'Lib
 
 
 def load(name):
+    """One parcellation of SRC -> (label array (128, 225, 230) holding only the analysed parcels, number of analysed
+    parcels). The analysed voxels must equal those of the NIfTI copy."""
     p = SRC[name]
     if p.endswith('.npy'):
         a = np.load(p)
@@ -77,6 +83,7 @@ def greedy_colours(parc):
 
 
 def outline(seg2d):
+    """True where an atlas-region boundary runs (in-plane neighbours with a different label)"""
     e = np.zeros(seg2d.shape, bool)
     e[:-1, :] |= seg2d[:-1, :] != seg2d[1:, :]
     e[:, :-1] |= seg2d[:, :-1] != seg2d[:, 1:]
@@ -84,6 +91,8 @@ def outline(seg2d):
 
 
 def main():
+    """Draw the figure, check that every text is 6–8 pt and inside the page, save it as svg, pdf and png (400 dpi) and
+    copy each file to VIS/FOR_MANUSCRIPT unless it exists there."""
     out_svg = f'{OUTDIR}/{STEM}.svg'
     if os.path.exists(out_svg):
         sys.exit(f'{out_svg} exists; refusing to overwrite.')
@@ -91,7 +100,7 @@ def main():
     data = {n: load(n) for n in SRC}
     occ = np.argwhere(data['anat_stpt300'][0] > 0)
     pos = [np.linspace(np.percentile(occ[:, k], 10), np.percentile(occ[:, k], 90), 4).astype(int) for k in range(3)]
-    # (name, axis, 2D view with origin='lower', x label, y label). Sagittal flipped so anterior is on the left.
+    # (name, axis, function that takes the 2D slice drawn with origin='lower'). Sagittal flipped so anterior is on the left.
     views = [('Sagittal', 0, lambda a, i: a[i, ::-1, :].T),
              ('Coronal', 1, lambda a, i: a[:, i, :].T),
              ('Horizontal', 2, lambda a, i: a[:, :, i].T)]

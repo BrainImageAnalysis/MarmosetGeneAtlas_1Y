@@ -5,6 +5,21 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
 #SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+
+# Backlit section to blockface section, rigid, with the ANTs command-line programs
+# (antsRegistration, then antsApplyTransforms).
+# Same transform, metrics and resolution levels as the transform type ish_2d_bl_1 of registration/myregfun4.py,
+# which the notebooks of this folder run through call_regme_bl_avg1_antspy2.sh.
+# The notebooks of this folder do not call this script. registration/regme_avg1.sh holds the same commands;
+# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_avg1.sh
+#
+# Environment variables:
+#   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz
+#   FNAME     name of the section, without extension
+#   BF        fixed image
+#   BL1       moving image
+#   STATE, BL0, BL2, PRETRAFO   printed or stored only, not used by the commands
+
 echo $HOSTNAME 
 
 
@@ -66,11 +81,19 @@ if true; then
 fi
 
 
-                #--initial-moving-transform [$BF,$MOVE,1] \         # 1: match by center of mass (common), 2: mass by point of origin (ie physical coordinates, as defined by image header). 
-
-
-                #-i $MOVE \                                         # -i, --initialize-transforms-per-stage (1)/0
-                #-o $OUT \                                          # -o, --output, outputTransformPrefix
-                #-r $BF \                                           # -r, --initial-moving-transform
-                #-n Linear \                                        # -n, --interpolation
-                #-t ${POSTTRAFO}Composite.h5 --default-value 1      # -t, --transform
+# Options of antsRegistration used above:
+#   -d                           image dimension
+#   --float 1                    single precision
+#   --write-composite-transform  write one transform file (<prefix>Composite.h5)
+#   --initial-moving-transform   a transform file, or [fixed,moving,1]: start by matching the centres of mass
+#   -o                           prefix of the output transform
+#   --transform                  Rigid[gradient step], Affine[gradient step] or
+#                                SyN[gradient step, update field variance, total field variance] (voxels)
+#   -m                           metric: Mattes[fixed image, moving image, weight]
+#   -c                           [iterations per level, convergence threshold, convergence window]
+#   -s                           smoothing sigma per level
+#   -f                           shrink factor per level (the resolution is divided by it)
+# Options of antsApplyTransforms used above:
+#   -i  input (moving) image     -o  output image, or [file,1] to write the transform as a displacement field
+#   -r  reference image          -n  interpolation
+#   -t  transform                --default-value  value outside the moving image

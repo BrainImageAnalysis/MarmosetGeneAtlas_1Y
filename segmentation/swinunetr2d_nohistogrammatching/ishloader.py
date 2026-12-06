@@ -1,8 +1,36 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Load ISH image and label stacks, preprocess and augment them,
-and build the k-fold training and validation dataloaders.
+Load ISH image and label stacks, preprocess them, and build the k-fold training and validation
+dataloaders of the 2D SwinUNETR.
+
+Called by segmentation_train.py:
+  make_datasets_dataloaders(train_images, train_labels, troubleshoot_flag)
+
+Input: the image folders and label folders of the training stacks (one folder per stack, one PNG file
+per section; 60 sections per stack, the first 11 in troubleshoot mode).
+Output: five training and five validation dataloaders, one pair per fold. No files are written.
+
+The training stacks are split into 5 folds (make_kfolds). Every stack of every fold, training and
+validation, then goes through these steps (apply_preprocessing):
+  1. load_stack: read the PNG files, keep the right half of each section image, scale the image to
+     0-1 and make the label binary (0 = background, 1 = signal).
+  2. histogram_matching: called with `train_with_transforms_flag=False`, so the histograms are not
+     matched; the stack is converted to a tensor.
+  3. make_ministacks and trafo: one sample per section. Image and label get the same random crop,
+     resized to 512 x 512, and the same random flips. Colour jitter and Gaussian blur are switched
+     off by the same flag.
+A stack is loaded and processed once for every fold. The random crop and flips are drawn once per
+sample when the datasets are built; the samples are kept in memory and reused in every epoch.
+
+Samples of this package: image [3, 512, 512] (RGB, values 0 to 1), label [1, 512, 512] (values 0 and 1).
+Training batches hold 4 samples, validation batches 1 sample.
+
+Sibling packages: `unet2d/ishloader.py` has the same steps with histogram matching, colour jitter and
+blur switched on (`train_with_transforms_flag=True`); `unet3d/ishloader.py` also has them switched on
+and makes ministacks of 8 consecutive sections. Those two files define the dataset class
+`ishDataset_flex` themselves; this file imports it from a module `ishDataset_flex` in
+/home/username/shimogori/shimogori_adult/segmentation/.
 """
 import glob
 import numpy as np
@@ -21,14 +49,15 @@ import torchvision
 import torchvision.transforms as transforms
 import torchvision.transforms.functional as tf
 
+# dataset class, imported from a module in the segmentation folder
 import sys
 sys.path.append('/home/username/shimogori/shimogori_adult/segmentation/')
 from ishDataset_flex import ishDataset_flex
 
 
-#%%
 
-# tensor conversion and augmentation transforms
+# tt converts an array to a tensor. augm_transforms is the colour augmentation of the images:
+# colour jitter with probability 0.8, then Gaussian blur with a 3 x 3 kernel.
 tt = transforms.ToTensor()
 augm_transforms = transforms.Compose([
                                         transforms.RandomApply([transforms.ColorJitter(brightness=0.2, contrast=0.3, saturation=0.2, hue=0.1)], p=0.8),
@@ -36,10 +65,21 @@ augm_transforms = transforms.Compose([
                                     ])
     
     
-#%%
 
     
 def load_stack(image_dir, label_dir, troubleshoot_flag):
+    """Read one image stack and its label stack from PNG files.
+
+    The files of the two folders are sorted by name and paired by position. Only the right half of each
+    section image (columns from half the width) is kept. In troubleshoot mode only the first 11 files
+    are read.
+    Image: divided by 255, float32, values 0 to 1.
+    Label: divided by 255 when its maximum is above 1, then made binary (0 = background, 1 = signal). A
+    label with a channel axis is 1 where its second channel is above 0.1. A label without a channel axis
+    that has more than two values is 1 where it is above 0.1.
+
+    Returns image_np, a numpy array [sections, H, W, 3], and label_np, a torch tensor [sections, 1, H, W].
+    """
     print('in ishloader > load_stack')
     label_f = sorted(glob.glob(label_dir+'/*.png'))
     image_f = sorted(glob.glob(image_dir+'/*.png'))
@@ -49,14 +89,14 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
         image_f = image_f[0:11]
         print('in troubleshoot mode, only using a subset of the dataset')
 
-    #########################################
     assert(len(image_f)==len(label_f))
     
     if len(image_f) == 0 or len(label_f)==0:
         print(f'labels: {label_dir}, images: {image_dir}')
     
     for idx in range(len(image_f)): 
-        # check if they are coming from the same gene
+        # the image and label files must lie in folders of the same name (same gene);
+        # a difference is printed and does not stop the run
         try:
             assert(image_f[idx].split('/')[-2] == image_f[0].split('/')[-2])
         except:
@@ -69,6 +109,7 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
         image = np.asarray(Image.open(image_f[idx]))
         label = np.asarray(Image.open(label_f[idx]))
 
+        # keep the right half of the section image
         half = int(image.shape[1]/2)
         image = image[:,half:]
         if len(label.shape) > 2:
@@ -76,6 +117,7 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
         else:
             label = label[:,half:]
 
+        # image values 0 to 1
         image = image.astype('float32')
         image = image/255
         
@@ -85,13 +127,13 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
 
 
         # label as one binary channel: 0=background, 1=signal
-        # if label has a channel channel
+        # label with a channel axis: signal where the second channel is above 0.1
         if len(label.shape) > 2:
             newlabel = np.zeros((label[:,:,1].shape))
             newlabel[label[:,:,1] > 0.1] = 1
             label = newlabel
             assert(len(np.unique(label)) <= 3)
-        else:  # if label does not have a channel channel
+        else:  # label without a channel axis; with more than two values: signal where the value is above 0.1
             if len(np.unique(label)) > 2:
                 newlabel = np.zeros((label.shape))
                 print(label.shape, label.max())
@@ -99,8 +141,10 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
                 label = newlabel
             assert(len(np.unique(label)) <= 2)
 
+        # [H, W] -> tensor [1, H, W]
         label = tt(label)
         
+        # allocate the two stacks with the size of the first section
         if idx == 0:
             image_np = np.zeros((len(image_f), image.shape[0],image.shape[1],image.shape[2]), dtype='float32')
             label_np = torch.zeros((len(image_f), label.shape[0],label.shape[1],label.shape[2]), dtype=torch.float32)
@@ -115,8 +159,21 @@ def load_stack(image_dir, label_dir, troubleshoot_flag):
     return image_np, label_np
     
 
-def histogram_matching(image_stack, train_with_transforms_flag, ministack_size=9):  # 9 because the stack size is 2**3=8
+def histogram_matching(image_stack, train_with_transforms_flag, ministack_size=9):  # window of 9 sections
+    """Match the histogram of each section to the median image of its neighbouring sections.
+
+    image_stack: numpy array [sections, H, W, 3], values 0 to 1.
+    With train_with_transforms_flag True: the window of section idx is `ministack_size` consecutive
+    sections, centred on idx and moved inside the stack at its two ends. The section is matched
+    (skimage match_histograms, each colour channel separately) to the pixel-wise median of its window.
+    For the first `ministack_size // 2` sections the window starts at section 0 and the section that is
+    matched and stored is the one at position `ministack_size // 2` of the window.
+    With train_with_transforms_flag False the images are not changed.
+
+    Returns a torch tensor [sections, 3, H, W].
+    """
     print('in ishloader > histogram_matching')    
+    # number of sections on each side of the centre of the window
     buffer = math.floor(ministack_size/2)
 
     counter=0
@@ -125,12 +182,15 @@ def histogram_matching(image_stack, train_with_transforms_flag, ministack_size=9
 
     if train_with_transforms_flag:
         for idx in range(image_stack.shape[0]):
+            # first section of the window
             if idx-buffer < 0:
                 start = 0
             else:
                 start = idx-buffer
     
     
+            # end of the stack: the window stays on the last ministack_size sections and the position
+            # of the section inside the window (`this`) moves on by one for each section
             if start+ministack_size > image_stack.shape[0]:
                 counter = counter+1
                 this = buffer+counter
@@ -145,6 +205,7 @@ def histogram_matching(image_stack, train_with_transforms_flag, ministack_size=9
             except:
                 print(f'ministack shape: {ministack.shape}  {ministack_size}')
     
+            # pixel-wise median image of the window
             ministack_median = np.median(ministack, axis=0)
     
             matched = match_histograms(ministack[this,...], ministack_median, channel_axis=-1)
@@ -153,19 +214,30 @@ def histogram_matching(image_stack, train_with_transforms_flag, ministack_size=9
     else:
         print('no histogram matching')
 
-    # convert to tensor
+    # numpy [sections, H, W, 3] -> tensor [sections, 3, H, W]
     matched_torch = torch.zeros((matched_np.shape[0], matched_np.shape[-1], matched_np.shape[1], matched_np.shape[2]))
     for i in range(matched_np.shape[0]):
         matched_torch[i,:,:,:] = tt(matched_np[i,:,:,:])
 
-    return matched_torch  # (60, 3, 1440, 840)
+    return matched_torch  # e.g. (60, 3, 1440, 840)
 
 
     
 def trafo(image_stack, label_stack, train_with_transforms_flag): 
+    """Augment one ministack and crop it to 512 x 512.
+
+    image_stack: tensor [Z, 3, H, W]; label_stack: tensor [Z, 1, H, W]; Z is the number of sections.
+    With train_with_transforms_flag True the image gets colour jitter and Gaussian blur (augm_transforms).
+    Image and label always get the same random crop (box of RandomResizedCrop.get_params with scale 0.9
+    to 1.5 and ratio 0.9 to 1.33), resized to 512 x 512 with nearest-neighbour interpolation, and the
+    same horizontal flip and vertical flip, each with probability 0.5.
+
+    Returns the image [Z, 3, 512, 512] and the label [Z, 1, 512, 512].
+    """
     if train_with_transforms_flag:
         image_stack = augm_transforms(image_stack)
 
+    # crop box, the same for the image and the label
     i, j, h, w = transforms.RandomResizedCrop.get_params(label_stack,scale=(0.9, 1.5), ratio=(0.9, 1.33))
     output_size = (512,512)
     
@@ -186,24 +258,32 @@ def trafo(image_stack, label_stack, train_with_transforms_flag):
 
 
 def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
+    """Make one sample per section of a stack.
+
+    image_stack: tensor [sections, 3, H, W]; label_stack: tensor [sections, 1, H, W].
+    A sample is a ministack of `zin_size` consecutive sections that is passed through `trafo`. Here
+    zin_size is 1: a sample is a single section and its section axis is removed.
+
+    Returns two lists with one entry per section: images [3, 512, 512] and labels [1, 512, 512].
+    """
     print('in ishloader > make_ministacks')
     zin_size = 1
     
     image_list = []
     label_list = []
 
-    # within the cmps, make subsets of size zin_size
-    for i in range(image_stack.shape[0]): # for each im in the cmp, ie each image has its own ministack
+    # one ministack of zin_size sections for each section of the stack
+    for i in range(image_stack.shape[0]): # each section has its own ministack
         
         image_subset = torch.zeros((zin_size, image_stack.shape[1], image_stack.shape[-2], image_stack.shape[-1]))
         label_subset = torch.zeros((zin_size, label_stack.shape[1], label_stack.shape[-2], label_stack.shape[-1]))
 
     
-        # for the posterior sections, just use the last x (no duplication); i.e. [87,89]
+        # end of the stack (posterior sections): the last zin_size sections
         if i+zin_size > image_stack.shape[0]:
             image_subset = image_stack[-zin_size:,...]
             label_subset = label_stack[-zin_size:,...]
-        # for the anterior sections, just use the first x (no duplication), i.e. [0,3]
+        # start of the stack (anterior sections): the first zin_size sections
         elif i-(zin_size//2) < 0:
             image_subset = image_stack[:zin_size,...]
             label_subset = label_stack[:zin_size,...]
@@ -221,8 +301,8 @@ def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
 
 
         if True:   # for 2d
-            image_subset2 = torch.squeeze(image_subset2, dim=0)  # we want, [C, H, W, Z] format
-            label_subset2 = torch.squeeze(label_subset2, dim=0)  # current state is [Z, C, H, W] format            
+            image_subset2 = torch.squeeze(image_subset2, dim=0)  # [1, C, H, W] -> [C, H, W]
+            label_subset2 = torch.squeeze(label_subset2, dim=0)  # [1, 1, H, W] -> [1, H, W]
         
         image_list.append(image_subset2)
         label_list.append(label_subset2)
@@ -235,6 +315,11 @@ def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
 
 
 def make_kfolds(train_images, train_labels):
+    """Split the training stacks into 5 folds (sklearn KFold without shuffling).
+
+    Returns four lists with one entry per fold: the image folders and the label folders of the stacks
+    used for training, and the image folders and the label folders of the stacks used for validation.
+    """
     print('in ishloader > make_kfolds')
     nsplits=5
     kf = KFold(n_splits=nsplits)
@@ -263,18 +348,27 @@ def make_kfolds(train_images, train_labels):
     
 
 def apply_preprocessing(train_images_ls, train_labels_ls, val_images_ls, val_labels_ls, troubleshoot_flag):
+    """Load and preprocess the stacks of every fold.
+
+    Each training stack and each validation stack of a fold goes through load_stack, histogram_matching
+    and make_ministacks. `train_with_transforms_flag` is set to False here: histogram matching, colour
+    jitter and blur are not applied to the training stacks or to the validation stacks.
+
+    Returns four lists with one entry per fold. Each entry is the list of the sample tensors of that
+    fold: training images, training labels, validation images, validation labels.
+    """
     print('in ishloader > apply_preprocessing')
-    # training images and labels
+    # training images and labels of every fold
     train_images_list_all = []
     train_labels_list_all = []
     
     train_with_transforms_flag=False
     
-    for i in range(len(train_images_ls)):  # list of list of cmps
+    for i in range(len(train_images_ls)):  # folds
         train_images_1fold=[]
         train_labels_1fold=[]
         
-        for j in range(len(train_images_ls[i])):  # list of cmps in 1 list
+        for j in range(len(train_images_ls[i])):  # stacks of one fold
             image_np, label_np = load_stack(train_images_ls[i][j], train_labels_ls[i][j], troubleshoot_flag) #image: (60, 1440, 840, 3), label: torch.Size([60, 1, 1440, 840])
     
             if train_with_transforms_flag:
@@ -301,15 +395,15 @@ def apply_preprocessing(train_images_ls, train_labels_ls, val_images_ls, val_lab
     
     print(f'images: {len(train_images_list_all)}, labels: {len(train_labels_list_all)}')
     
-    # validation images and labels
+    # validation images and labels of every fold
     val_images_list_all = []
     val_labels_list_all = []
     
-    for i in range(len(val_images_ls)):  # list of list of cmps
+    for i in range(len(val_images_ls)):  # folds
         val_images_1fold=[]
         val_labels_1fold=[]
-        for j in range(len(val_images_ls[i])):  # list of cmps
-            image_np, label_np = load_stack(val_images_ls[i][j], val_labels_ls[i][j], troubleshoot_flag) #image: (60, 1440, 840, 3), label: torch.Size([60, 3, 1440, 840])
+        for j in range(len(val_images_ls[i])):  # stacks of one fold
+            image_np, label_np = load_stack(val_images_ls[i][j], val_labels_ls[i][j], troubleshoot_flag) #image: (60, 1440, 840, 3), label: torch.Size([60, 1, 1440, 840])
     
             if train_with_transforms_flag:
                 new_image_np = histogram_matching(image_np, train_with_transforms_flag=True)  # torch.Size([60, 3, 1440, 840])
@@ -341,6 +435,13 @@ def apply_preprocessing(train_images_ls, train_labels_ls, val_images_ls, val_lab
     
     
 def make_datasets_dataloaders(train_images, train_labels, troubleshoot_flag):
+    """Build the training and validation dataloaders of every fold.
+
+    train_images, train_labels: lists of the image folders and label folders of the training stacks.
+    Returns (train_loaders, val_loaders), two lists with one DataLoader per fold. Training loaders:
+    batch size 4, shuffled, the last incomplete batch is dropped. Validation loaders: batch size 1,
+    shuffled.
+    """
     nsplits=5
     print('in ishloader -> make_datasets_dataloaders')    
 

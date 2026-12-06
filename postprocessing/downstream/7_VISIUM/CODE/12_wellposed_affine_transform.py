@@ -1,6 +1,10 @@
 """Turn the in-plane (2D) affine of a coplanar landmark registration into a well-posed, invertible 3D ITK transform.
 
 usage: python 12_wellposed_affine_transform.py [--patch 3922_724_AuA1] [--dir tobmcr_2026_affine]
+       visium_aua1_pipeline.ipynb runs it (Step 2) for both patches.
+
+Inputs (registration folder MMTD-01/spatial_only/<patch>/<dir>/): Transform.h5, bmcr_backlit_ref_STD-landmarks.mrk.json
+and move-landmarks.mrk.json; the Visium spot positions and scale factors of the patch (for the residual in um).
 
 Why: 3D Slicer's Landmark Registration fits a 3D affine. When all moving landmarks lie in the flat Visium image
 (z = 0) and the fixed landmarks lie in one BMCR coronal plane, the third dimension is undetermined: the saved matrix
@@ -19,10 +23,12 @@ import vq_bmcr as vb
 ap = argparse.ArgumentParser(); ap.add_argument('--patch', default='3922_724_AuA1'); ap.add_argument('--dir', default='tobmcr_2026_affine')
 args = ap.parse_args()
 PT = vb.Patch(args.patch); D = f'{PT.dir}/{args.dir}/'
+# landmark pairs by label: F fixed (BMCR, LPS mm, 3D), M moving (Visium image, first two coordinates)
 L = lambda fn: {q['label']: np.array(q['position']) for q in json.load(open(D + fn))['markups'][0]['controlPoints']}
 F = L('bmcr_backlit_ref_STD-landmarks.mrk.json'); M = L('move-landmarks.mrk.json'); k = sorted(set(F) & set(M))
 F = np.array([F[i] for i in k]); M = np.array([M[i] for i in k])[:, :2]
 
+# 2D affine fitted in the plane of the fixed landmarks (centroid p0, in-plane axes e1, e2, normal n), completed to 3D
 p0 = F.mean(0); e1, e2, n = np.linalg.svd(F - p0)[2]
 ab = np.c_[(F - p0) @ e1, (F - p0) @ e2]
 C, *_ = np.linalg.lstsq(np.c_[ab, np.ones(len(ab))], M, rcond=None)          # m = a*C[0] + b*C[1] + C[2]

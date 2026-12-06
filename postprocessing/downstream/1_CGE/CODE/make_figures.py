@@ -58,6 +58,7 @@ matplotlib.rcParams.update({'svg.fonttype': 'none', 'font.family': 'sans-serif',
 
 
 def _dirs():
+    """create the table folder (SUMDIR) and the figure folders (SUB)"""
     os.makedirs(SUMDIR, exist_ok=True)
     for d in SUB.values():
         os.makedirs(d, exist_ok=True)
@@ -70,6 +71,7 @@ def _save(fig, folder, name, dpi=200, **kw):
 
 
 def svg_font_arial(path):
+    """replace the font name Liberation Sans by Arial in the svg file `path`"""
     s = open(path).read()
     open(path, 'w').write(s.replace("'Liberation Sans'", 'Arial').replace('"Liberation Sans"', 'Arial').replace('Liberation Sans', 'Arial'))
 
@@ -282,6 +284,8 @@ def fig_F4(TABLE):
 # ---------------------------------------------------------------------------------------------------------------
 # 4. Figure 3 panels (primary parcellation)
 # ---------------------------------------------------------------------------------------------------------------
+# abbreviations of the region names of parcel_regions.csv (keys = the names there, without the part in brackets),
+# drawn on the CGE matrices
 SHORT = {'CEREBRAL CORTEX': 'CER', 'Hippocampal formation': 'HipF', 'THALAMUS': 'THAL', 'Caudate nucleus': 'Cd', 'Putamen': 'Pu',
          'Accumbens nucleus': 'Acb', 'Superiror colliculus/Inferior colliculus': 'SC/IC', 'Periaqueductal gray': 'PAG', 'Amygdala': 'AMG',
          'internal capsule': 'ic', 'Claustrum': 'Cl', 'Pontine nuclei': 'Pn', 'substantia nigra': 'SN', 'Globus pallidus': 'GP', 'Cerebellum': 'CB', 'Septum': 'SEP'}
@@ -307,13 +311,13 @@ def fig3():
     parc = np.load(f'{RESDIR}/parcellations/{PRIMARY_ATLAS}/parcellation.npy')
 
     def panel_a(ax):
-        # all pairs (blue), 20 binned means (black), fit A·exp(−d/λ) + f0 to all pairs (red)
+        """all pairs (blue), 20 binned means (black), fit A·exp(−d/λ) + f0 to all pairs (red)"""
         ax.scatter(dd, cc, s=.15, c='tab:blue', alpha=.35, rasterized=True); ax.plot(xs, ys, 'ko', ms=4); ax.plot(xx, A * np.exp(-xx / lam) + f0, 'r--')
         ax.axhline(0, c='k', lw=.5); ax.set_xlabel('distance between brain parcels (mm)'); ax.set_ylabel('correlated gene expression')
         ax.text(.45, .88, f'λ = {lam:.2f} mm [{lo:.2f}–{hi:.2f}]', transform=ax.transAxes, color='r')
 
     def panel_b(ax):
-        # λ against brain size: mouse ages and human (results.json -> scaling), marmoset primary and Lau-pipeline values
+        """λ against brain size: mouse ages and human (results.json -> scaling), marmoset primary and Lau-pipeline values"""
         ax.errorbar(mouse.d, mouse.lam, yerr=[mouse.lam - mouse.lo, mouse.hi - mouse.lam], fmt='o', c='0.3', ms=4, label='mouse (Lau et al. 2021)')
         ax.errorbar([human['d']], [human['lam']], yerr=[[human['lam'] - human['lo']], [human['hi'] - human['lam']]], fmt='s', c='0.3', ms=5, label='human cortex')
         ax.errorbar([sc['marmoset_primary']['d']], [lam], yerr=[[lam - lo], [hi - lam]], fmt='o', c='purple', ms=7, label='marmoset (this study)')
@@ -325,13 +329,13 @@ def fig3():
         ax.set_xscale('log'); ax.set_yscale('log'); ax.set_xlabel('maximum brain size, $d_{max}$ (mm)'); ax.set_ylabel('spatial correlation length, λ (mm)'); ax.legend(fontsize=6)
 
     def panel_c(ax1, ax2):
-        # the primary parcellation: sagittal slice x = 64 and horizontal slice z = 150, shuffled colours
+        """the primary parcellation: sagittal slice x = 64 and horizontal slice z = 150, shuffled colours"""
         rng_ = np.random.default_rng(0); lut = np.r_[0, rng_.permutation(parc.max()) + 1]
         ax1.imshow(lut[parc[64, :, :]].T, cmap='twilight', origin='lower', interpolation='nearest'); ax1.set_title('sagittal', fontsize=8); ax1.axis('off')
         ax2.imshow(lut[parc[:, :, 150]].T, cmap='twilight', origin='lower', interpolation='nearest'); ax2.set_title('horizontal', fontsize=8); ax2.axis('off')
 
     def panel_d(ax):
-        # CGE matrix, parcels in label order (region after region); white lines = region boundaries, ticks = regions ≥ 4 parcels
+        """CGE matrix, parcels in label order (region after region); white lines = region boundaries, ticks = regions ≥ 4 parcels"""
         im = ax.imshow(C, cmap='jet', vmin=-1, vmax=1)
         bounds = [i for i in range(1, len(preg_s)) if preg_s[i] != preg_s[i - 1]]; starts, ends = [0] + bounds, bounds + [len(preg_s)]
         for b_ in bounds:
@@ -340,6 +344,7 @@ def fig3():
         ax.set_yticks(mids); ax.set_yticklabels([preg_s[int(m)] for m in mids], fontsize=6); ax.set_xticks([])
         plt.colorbar(im, ax=ax, fraction=.046, label='CGE')
 
+    # each panel as its own file, then the combined figure (d and c in the top row, a and b below)
     for name, fn, size in [('Fig3a_cge_vs_distance', panel_a, (5, 4)), ('Fig3b_scaling', panel_b, (5, 4)), ('Fig3d_cge_matrix', panel_d, (5, 4.3))]:
         fig, ax = plt.subplots(figsize=size); fn(ax); plt.tight_layout()
         _save(fig, out, name, dpi=300); plt.close(fig)
@@ -399,10 +404,13 @@ def redraw_S6_S7():
     print('S6_model_residuals, S7_sensitivity redrawn (text as text) in', out)
 
 
+# names accepted by --only, in the order in which main() makes them
 PARTS = ['table', 'checks', 'F1', 'F2', 'F3', 'F4', 'fig3', 'copy', 'S6S7']
 
 
 def main(parts=PARTS, show=(PRIMARY_ATLAS, 'stpt300')):
+    """Make the parts named in `parts` (see PARTS) without opening windows (Agg backend). The summary table is always
+    rebuilt first, because the other parts use it. `show` = the parcellations drawn by the 'checks' part."""
     matplotlib.use('Agg')
     _dirs()
     TABLE, sm = build_table()

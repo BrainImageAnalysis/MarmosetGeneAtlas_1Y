@@ -1,5 +1,26 @@
+"""ANTsPy registration function with transform types for the ISH sections.
 
+Copy of the ANTsPy module that defines `ants.registration` and `ants.motion_correction`. The registration function
+is named `myreg` here. Specific to this project are:
+  - the `type_of_transform` options with the prefix `ish_`. Each is a fixed list of `antsRegistration` arguments
+    (a comment marks each branch):
+      gene section to backlit section (2D):       `ish_state0`, `ish_affineinit_state0`, `ish_state1`, `ish_state2`,
+                                                  `ish_state2_slice`
+      backlit section to blockface section (2D):  `ish_2d_bl_1`, `ish_2d_bl_2`, `ish_2d_bl_2_3`, `ish_2d_bl_2_4`
+      3D:                                         `ish_avg_01_backlit`
+  - the arguments `BL0`, `BL2`, `CMPFIL` and `BLFIL` (ANTsImage): further fixed images for the metrics of these
+    options;
+  - a line printed at the start of each call.
+Importing this file also sets `ants.apply_transforms = myapply` (`myapply3.py`).
 
+Use:
+    from myregfun4 import myreg
+    ants.registration = myreg
+Used by `registration/2D/regme_*_antspy2*.py`.
+
+`myregfun3.py` is the same file except for three options: `ish_state2` has a SyN gradient step of 0.01 here and
+0.05 there, `ish_state2_slice` (SyN gradient step 0.03) is only here, and `ish_2d_bl_2_3` passes `-z 1` only there.
+"""
 import ants as ants
 
 __all__ = ["registration", "motion_correction"]
@@ -399,6 +420,7 @@ def myreg(
     m = utils.get_pointer_string(moving)
     wfo = utils.get_pointer_string(warpedfixout)
     wmo = utils.get_pointer_string(warpedmovout)
+    # further fixed images of the ISH options
     if CMPFIL:
         CMPFIL = utils.get_pointer_string(CMPFIL)
     if BL0:
@@ -1143,6 +1165,7 @@ def myreg(
             args.append("-x")
             args.append("[NA,NA]")
     # ------------------------------------------------------------
+    # ISH option. Gene section to backlit section (2D): rigid, starts from [fixed, moving, 1].
     elif type_of_transform == "ish_state0":
         args = [
             "-d",
@@ -1177,6 +1200,8 @@ def myreg(
             args.append("-x")
             args.append("[NA,NA]")
     # ------------------------------------------------------------
+    # ISH option. As ish_state0, but starts from initial_transform (state 0 of align_ish: the transform of
+    # ants.affine_initializer).
     elif type_of_transform == "ish_affineinit_state0":
         args = [
             "-d",
@@ -1212,6 +1237,8 @@ def myreg(
             args.append("[NA,NA]")
 
     # ------------------------------------------------------------
+    # ISH option. Gene section to backlit section (2D): affine (state 1 of align_ish).
+    # Fixed images of the metric: fixed (weight 1), CMPFIL (1), BL0 (0.5), BL2 (0.5).
     elif type_of_transform == "ish_state1":
         args = [
             "-d",
@@ -1253,6 +1280,8 @@ def myreg(
             args.append("[NA,NA]")
 
     # ------------------------------------------------------------
+    # ISH option. Gene section to backlit section (2D): SyN with gradient step 0.01 (state 2 of align_ish).
+    # Fixed images of the metric: fixed (weight 1), CMPFIL (0.25), BL0 (0.25), BL2 (0.25).
     elif type_of_transform == "ish_state2":
         args = [
             "-d",
@@ -1293,6 +1322,7 @@ def myreg(
             args.append("[NA,NA]")             
 
     # ------------------------------------------------------------
+    # ISH option. As ish_state2 with a SyN gradient step of 0.03 (align_ish_slice: chosen sections).
     elif type_of_transform == "ish_state2_slice":
         args = [
             "-d",
@@ -1336,6 +1366,8 @@ def myreg(
    
     
     # ------------------------------------------------------------
+    # ISH option. Backlit section to blockface section (2D): rigid, starts from [fixed, moving, 1]
+    # (state 0 of align_bl).
     elif type_of_transform == "ish_2d_bl_1":
         args = [
             "-d",
@@ -1347,7 +1379,7 @@ def myreg(
             "--write-composite-transform",
             "1",
             "-r",
-            "[%s,%s,1]" % (f, m),  # f=01_backlit/10/filterd/...
+            "[%s,%s,1]" % (f, m),  # f = blockface section
             "-m",
             "Mattes[%s,%s,1]" % (f, m),
             "-t",
@@ -1371,6 +1403,8 @@ def myreg(
             args.append("[NA,NA]")
         
     # ------------------------------------------------------------
+    # ISH option. Backlit section to blockface section (2D): affine (states 1 and 2 of align_bl).
+    # Fixed images of the metric: fixed (weight 0.5), BLFIL (1), BL0 (0.5), BL2 (0.5).
     elif type_of_transform == "ish_2d_bl_2":
         args = [
             "-d",
@@ -1412,6 +1446,8 @@ def myreg(
             args.append("[NA,NA]")    
 
    # ------------------------------------------------------------
+    # ISH option. Backlit section to blockface section (2D): SyN (states 3 and 4 of align_bl).
+    # Fixed images of the metric: BLFIL (weight 1), BL0 (0.25), BL2 (0.25).
     elif type_of_transform == "ish_2d_bl_2_3":
         args = [
             "-d",
@@ -1450,6 +1486,8 @@ def myreg(
             args.append("[NA,NA]") 
  
    # ------------------------------------------------------------
+    # ISH option. Backlit section to blockface section (2D): SyN with shrink factors 4, 2, 1
+    # (states 5 and higher of align_bl). Fixed images of the metric: BLFIL (weight 1), BL0 (0.5), BL2 (0.5).
     elif type_of_transform == "ish_2d_bl_2_4":
         args = [
             "-d",
@@ -1491,6 +1529,7 @@ def myreg(
 
 
     # ------------------------------------------------------------
+    # ISH option. 3D: affine (mean squares), then SyN (cross-correlation); starts from [fixed, moving, 0].
     elif type_of_transform == "ish_avg_01_backlit":
         args = [
             "-d",

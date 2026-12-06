@@ -12,6 +12,11 @@ BMCR plane: from the INR warp (R08_0678/INR/stack/warp_g), the plane y in 93..31
 Output (refuses to overwrite): <rerun>/rerun_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/figures/
   manualcorrs_<gene>.{pdf,svg,png} and manualcorrs_<gene>_rows.csv (slice, change, BMCR plane).
 Fonts: Arial if installed, otherwise Nimbus Sans for PDF/PNG; the SVG keeps text editable with font-family Arial.
+
+Reads, from both rerun roots (rerun_noslurm_nomanualcorrs/ and rerun_noslurm_withmanualcorrs/, marmoset R08_0678):
+<cmp>/img_*.nii.gz and imgRGB_*.nii.gz (the input sections), out/<cmp>/3D/img3D_BMCR.nii.gz (bmcr_img, written by
+map2BMCR_rerun.py) and out_seg/<cmp>/3D/img3D_BMCR.nii.gz (bmcr_map, written by rerun_seg.py); and the template
+(new_ref_bl.nii). Slice numbers are 0-based positions in the sorted list of the img_ files.
 """
 import argparse, csv, os, sys
 import numpy as np, nibabel as nib, torch
@@ -27,9 +32,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SC = os.path.join(HERE, "..", "preprocessed_slice_comparison", "slice_changes.csv")
 WARP = MNT + "skibbe_database/ISH/R08_0678/INR/stack/warp_g.tar.gz"
 TEMPLATE = MNT + "skibbe_database/template/STPT/new_ref_bl.nii"
-Y0, Y1 = 93, 318
-MM = 1 / 25.4
+Y0, Y1 = 93, 318     # template y slices (axis 1) that the INR warp covers: Y0 .. Y1 - 1
+MM = 1 / 25.4        # inches per mm: figure sizes below are given in mm
 
+# font of the figure text: Arial if installed, otherwise Nimbus Sans
 fams = [f.name for f in font_manager.fontManager.ttflist]
 FONT = "Arial" if "Arial" in fams else "Nimbus Sans"
 plt.rcParams.update({"font.family": FONT, "font.size": 6, "axes.linewidth": 0.5, "lines.linewidth": 0.75,
@@ -37,6 +43,7 @@ plt.rcParams.update({"font.family": FONT, "font.size": 6, "axes.linewidth": 0.5,
 
 
 def new_file(p):
+    """Refuse to write over an existing file."""
     if os.path.lexists(p):
         sys.exit(f"refused to overwrite {p}")
     return p
@@ -65,6 +72,7 @@ def tissue_bbox(a, pad=0.06):
 
 
 def crop_pad(img, bb, fill):
+    """Crop img to the box bb = (r0, r1, c0, c1); the part of the box outside the image is filled with `fill`."""
     r0, r1, c0, c1 = bb
     out = np.full((r1 - r0, c1 - c0) + img.shape[2:], fill, dtype=img.dtype)
     rr0, cc0 = max(r0, 0), max(c0, 0); rr1, cc1 = min(r1, img.shape[0]), min(c1, img.shape[1])
@@ -73,11 +81,14 @@ def crop_pad(img, bb, fill):
 
 
 def main():
+    """Make the figure of one gene and its table of rows (see the top of this file)."""
     ap = argparse.ArgumentParser(); ap.add_argument("--cmp", required=True); ap.add_argument("--gene", required=True)
     a = ap.parse_args()
     out = ROOTS["no"] + "compare_manualcorrs/figures/"; os.makedirs(out, exist_ok=True)
     stem = out + f"manualcorrs_{a.gene}"
 
+    # sections to show: listed in the sheet and different between the two reruns, or different in shape or in > 0.5 % of
+    # the pixels
     sheet = {r["file"]: r for r in csv.DictReader(open(SC))
              if r["marmoset"] == "R08_0678" and r["compartment"] == a.cmp and r["change"].lower() != "none"}
     files = sorted(f for f in os.listdir(ROOTS["with"] + a.cmp) if f.startswith("img_"))
@@ -93,12 +104,14 @@ def main():
             rows.append(dict(slice=z, file=f, change=ch, pct_px_changed=round(pct, 2)))
     print(f"{a.gene}: {len(rows)} sections to show")
 
+    # BMCR coronal plane (template y) that matches each section
     y2z = slice_to_plane(nsec)
     zmin, zmax = np.nanmin(y2z), np.nanmax(y2z)
     for r in rows:
         r["bmcr_y"] = Y0 + int(np.nanargmin(np.abs(y2z - r["slice"])))
         r["outside_bmcr_range"] = not (zmin - 0.5 <= r["slice"] <= zmax + 0.5)
 
+    # BMCR volumes of both reruns: gene image (RGB, uint8) and expression map (0..1)
     vol = {}
     for k in ROOTS:
         d = np.asanyarray(nib.load(f"{ROOTS[k]}out/{a.cmp}/3D/img3D_BMCR.nii.gz").dataobj)
@@ -119,7 +132,7 @@ def main():
     stretch = lambda x: np.clip((x - lo) / (hi - lo), 0, 1)
     print(f"colour stretch: {lo:.3f} -> 0, {hi:.3f} -> 1")
 
-    # layout: 2 blocks side by side, 6 panels per block
+    # layout: 2 blocks side by side, 6 panels per block; lengths in inches (mm * MM)
     ncol_blocks, npan = 2, 6
     nrow = int(np.ceil(len(rows) / ncol_blocks))
     W = 180 * MM; lm, rm, gap = 2 * MM, 2 * MM, 4 * MM
@@ -130,6 +143,7 @@ def main():
     fig = plt.figure(figsize=(W, H))
     heads = ["original\nsection", "manipulated\nsection", "bmcr_img\nwithout", "bmcr_img\nwith",
              "bmcr_map\nwithout", "bmcr_map\nwith"]
+    # column headings, line between the blocks, title
     for b in range(ncol_blocks):
         x0 = lm + b * (npan * pw + gap)
         for j, h in enumerate(heads):
@@ -140,6 +154,7 @@ def main():
     fig.text(0.5, 1 - 1.0 * MM / H, f"{a.gene}: manually manipulated sections and their effect on the BMCR volumes "
              f"(without vs with manual corrections)", fontsize=8, ha="center", va="top")
 
+    # one row of six panels per section: original and manipulated section, bmcr_img and bmcr_map without and with
     for i, r in enumerate(rows):
         b, rr = divmod(i, nrow)
         x0 = lm + b * (npan * pw + gap)
@@ -171,6 +186,7 @@ def main():
             for sp in ax.spines.values():
                 sp.set_linewidth(0.5); sp.set_color("0.6")
 
+    # save the figure and the table of rows
     for ext, kw in (("pdf", {}), ("svg", {}), ("png", {"dpi": 400})):
         fig.savefig(new_file(f"{stem}.{ext}"), **kw)
     if FONT != "Arial":   # tag the editable SVG text as Arial so it renders in Arial where installed

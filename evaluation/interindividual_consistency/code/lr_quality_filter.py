@@ -13,7 +13,14 @@ Step 1: whole-brain L/R Dice (p >= 0.5) and soft Dice for every map of the invol
 Step 2: for each L/R threshold, drop every map below it and re-summarise the existing
         all_comparisons*.csv (no metric is recomputed) -> outputs/lr_filtered/
 
+Reads   outputs/duplicate_gene_pairs.csv, maps_used.csv, all_comparisons.csv (duplicate_gene_consistency.py),
+        all_comparisons_volume_matched.csv (volume_matched_metrics.py) and the bmcr_map of every map used.
+Writes  outputs/lr_all_maps.csv
+        outputs/lr_filtered/summary_by_pair_lr_filtered.csv, summary_pooled_lr_filtered.csv (all thresholds, column
+        threshold) and map_inclusion.csv (one pass_<threshold> column per threshold)
+
 Run:  ~/projects_mnt/.venv/bin/python lr_quality_filter.py [--recompute]
+  --recompute  compute lr_all_maps.csv again even if it exists
 """
 import argparse, multiprocessing as mp, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -27,14 +34,17 @@ import duplicate_gene_consistency as base  # noqa: E402
 OUT = base.OUT_DEFAULT
 OUT_F = os.path.join(OUT, 'lr_filtered')
 LR_CSV = os.path.join(OUT, 'lr_all_maps.csv')
-THRESH = (0.3, 0.4, 0.5)          # sensitivity; main criterion chosen from the distribution
-_G = {}
+THRESH = (0.3, 0.4, 0.5)          # L/R Dice thresholds; the summaries are written for each of them
+_G = {}                           # data shared with the worker processes: D (Domain)
 
 
+# initializer of the worker processes: store the shared data in _G
 def _init(c): _G.update(c)
 
 
 def _lr(folder):
+    """L/R scores of one map over the whole brain: the first half along axis 0 against the mirrored second half,
+    as Dice at p >= 0.5 (lr_dice_t50) and soft Dice (lr_soft_dice)."""
     D = _G['D']
     vol = np.zeros(D.shape, np.uint8); vol.ravel()[D.idx] = base.load_map(folder).ravel()[D.idx]
     h = D.shape[0] // 2
@@ -50,6 +60,7 @@ def _lr(folder):
 
 
 def compute_lr():
+    """L/R scores of every non-empty map of maps_used.csv -> outputs/lr_all_maps.csv. Returns the table."""
     pairs = pd.read_csv(os.path.join(OUT, 'duplicate_gene_pairs.csv'), dtype=str)
     info = pd.read_csv(os.path.join(OUT, 'maps_used.csv'), dtype={'mid': str})
     maps = info.loc[~info.is_empty, 'map'].tolist()
@@ -65,7 +76,11 @@ def compute_lr():
 
 
 def summarise(t, lr, a, v, pairs):
+    """Summaries after dropping every map with lr_dice_t50 < t.
+    lr: table of lr_all_maps.csv; a: all_comparisons.csv; v: all_comparisons_volume_matched.csv; pairs: duplicate pairs.
+    Returns (rows per duplicate pair and region, pooled rows per region, kind and metric)."""
     keep = set(lr['map'][lr.lr_dice_t50 >= t])
+    # keep a comparison only if both of its maps pass
     ok = lambda d: d[d.map_a.isin(keep) & d.map_b.str.replace(' (mirrored)', '', regex=False).isin(keep)]
     a, v = ok(a), ok(v)
     rows, pooled = [], []
@@ -122,6 +137,7 @@ def summarise(t, lr, a, v, pairs):
 
 
 def main():
+    """Compute or load the L/R scores, then write the summaries for every threshold in THRESH and print an overview."""
     ap = argparse.ArgumentParser(); ap.add_argument('--recompute', action='store_true')
     args = ap.parse_args()
     lr = compute_lr() if (args.recompute or not os.path.exists(LR_CSV)) else pd.read_csv(LR_CSV, dtype={'mid': str})

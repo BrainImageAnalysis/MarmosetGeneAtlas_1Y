@@ -13,6 +13,9 @@ Each row of the sheet is one slice. Labels are not uniform, so two kinds of coun
                                    - 'replaced by slice N' (the slice is a copy of neighbour N)
                                    - other ('replaced by a different image')
 A slice with a combined label (e.g. 'replaced, rotated, mirrored') is counted in both inclusive groups.
+
+Input:  the sheet as CSV with the columns 'marmoset id', 'gene folder', 'slice', 'change' (and 'gene name' for --by-gene).
+Output: the counts, printed to the terminal.
 """
 import argparse, os, re
 import pandas as pd
@@ -20,6 +23,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT = os.path.join(HERE, "..", "slice_changes_forsubmission.csv")
 
+# patterns searched in the change column
 ROT_MIR = re.compile(r"rotated, mirrored|mirrored, rotated")
 REPL_ANY = re.compile(r"\breplaced\b")
 REPL_BY_SLICE = re.compile(r"\breplaced by slice \d+")
@@ -27,6 +31,8 @@ REPL_SELF = re.compile(r"\breplaced\b(?! by)")
 
 
 def counts(ch):
+    """Counts of the labels in the change column ch (pandas Series of strings) -> {name of the count: number of
+    slices}."""
     ch = ch.fillna("").str.strip()
     by_slice, self_ = ch.str.contains(REPL_BY_SLICE), ch.str.contains(REPL_SELF)
     any_ = ch.str.contains(REPL_ANY)
@@ -42,6 +48,7 @@ def counts(ch):
 
 
 def main():
+    """Read the sheet and print the counts (and, with --by-gene, the counts per marmoset and gene folder)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("csv", nargs="?", default=DEFAULT)
     ap.add_argument("--by-gene", action="store_true", help="also print the counts per marmoset and gene folder")

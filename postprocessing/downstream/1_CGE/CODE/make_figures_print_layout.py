@@ -148,6 +148,7 @@ def region_table(P, atlas, seg=None):
 
 
 def _segments(names):
+    """runs of equal consecutive names -> list of (name, start, end), with `end` exclusive"""
     out, s = [], 0
     for i in range(1, len(names) + 1):
         if i == len(names) or names[i] != names[s]:
@@ -392,6 +393,8 @@ def scaling(ax, P):
 # figures
 # ---------------------------------------------------------------------------------------------------------------
 def _letters(fig, cells, dx=.055, dy=.012):
+    """panel letters a, b, c, ... at the top left of each grid cell in `cells`; dx, dy = shift to the left and upwards
+    in figure fractions (one value for all cells, or one per cell)"""
     for i, (lab, cell) in enumerate(zip('abcdefghijklmn', cells)):
         bb = cell.get_position(fig)
         fig.text(bb.x0 - (dx[i] if isinstance(dx, (list, tuple)) else dx), bb.y1 + (dy[i] if isinstance(dy, (list, tuple)) else dy),
@@ -479,6 +482,7 @@ def fig_subset(P, title):
 
 
 def fig_pcs(P, atlas):
+    """the PC1–5 maps of one parcellation in one figure (saved as PCmaps_<atlas>)"""
     fig = plt.figure(figsize=(WIDTH, 4.2))
     for k in range(5):
         pcmap(fig.add_subplot(2, 3, k + 1, projection='3d'), P, k, s=6)
@@ -519,6 +523,9 @@ def check_svg(path):
 
 
 def main(pcs=(0, 1, 2, 3, 4)):
+    """Make the figures and PC tables of the three parcellations (see the module docstring), then name the font Arial
+    in every svg written and check its font sizes and line widths (SystemExit if one is out of range).
+    pcs: 0-based indices of the PCs shown in Fig. 3."""
     matplotlib.use('Agg')
     plt.rcParams.update(STYLE)
     os.makedirs(OUT, exist_ok=True)

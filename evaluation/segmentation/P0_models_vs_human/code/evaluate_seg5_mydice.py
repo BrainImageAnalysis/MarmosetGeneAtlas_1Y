@@ -1,3 +1,27 @@
+"""Dice of the segmentation models and of manual annotation against the labels of the neonatal (P0) evaluation images.
+
+For every evaluation image the script binarises, each with Otsu's threshold,
+  - the label image,
+  - for each of the ten model families, the average of the output images of its models, and
+  - the average of the manual annotation images of the same compartment and file name,
+and computes the Dice of each against the label.
+
+The label and the model outputs are cropped to the right half of the image (columns from the middle on) and downscaled
+by 0.5. The manual images are cropped to the top half (rows up to the middle), are not rescaled and are rotated with
+rot90(k=3).
+
+Inputs (folders set in main())
+  for_evaluation/label/<compartment folder>/<file>.png                             labels
+  for_evaluation/model_outputs/<family>/<model>/<compartment folder>/<file>.png    outputs, one folder per model
+  P0_models_vs_human/data/run2_202312/1png/*/*/*.png                               manual annotation
+  The list of evaluation images is the list of PNGs of the first model folder of 202311_swinunetr2d.
+Output
+  P0_models_vs_human/results/from_script/0metrics.csv: one row per image with the columns fname, manual, u2 (unet2d),
+  u3 (unet3d), s2 (swinunetr2d), charunet, cw, cwr1, cwr2 (contrastive with pretraining; reweighted; reweighted2) and
+  cn, cnr1, cnr2 (contrastive without pretraining; reweighted; reweighted2). An image with an empty label gets NaN.
+
+Run:  python evaluate_seg5_mydice.py     (no arguments)
+"""
 import os
 import glob
 import nibabel as nib
@@ -14,12 +38,16 @@ from skimage.color import rgb2gray
 from skimage.filters import threshold_otsu
 
 def mydice(seg, gt):
+    """Dice of two binary images (tensors with the values 0. and 1.):
+    2 * sum(seg where gt == 1) / (sum(seg) + sum(gt))."""
     dice_score = torch.sum(seg[gt==1.])*2. / (torch.sum(seg) + torch.sum(gt))
     
     return dice_score
 
 def main():
-    # prepare directories and files
+    """Compute the Dice of every model family and of the manual annotation for every evaluation image and write
+    0metrics.csv."""
+    # ---- folders: images, labels, and the model outputs of each family
     im_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/image/'
     gt_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/label/'
     
@@ -36,6 +64,7 @@ def main():
     cont_w_r1_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_wpretrain_reweighted/'
     cont_w_r2_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_wpretrain_reweighted2/'
 
+    # one folder per model of each family (of charunet: all folders but the last one in sorted order)
     char_ds = sorted(glob.glob(char_iroot+'/*/'))
     char_ds = char_ds[:-1]
     s2_ds = sorted(glob.glob(swin2_iroot+'/*/'))
@@ -48,10 +77,12 @@ def main():
     cwr1_ds = sorted(glob.glob(cont_w_r1_iroot+'/*/'))
     cwr2_ds = sorted(glob.glob(cont_w_r2_iroot+'/*/'))
 
+    # list of evaluation images: the PNGs (<compartment folder>/<file>.png) of the first swinunetr2d model
     eg_f = sorted(glob.glob(s2_ds[0]+'/*/*.png'))
     len(eg_f)
 
 
+    # manual annotation images
     manual_idir = '/home/username/shimogori/shimogori_adult/evaluation/segmentation/P0_models_vs_human/data/run2_202312/1png/'
     manual_f = sorted(glob.glob(manual_idir+'/*/*/*.png'))
 
@@ -59,14 +90,17 @@ def main():
 
 
     
+    # ---- one row of Dice values per evaluation image
     dice_all = []
 
 
     for z in range(len(eg_f)):
+        # ider = the part of the path after the last 'fold', without its first 3 characters; it is used as
+        # '<compartment folder>/<file>.png' in the label folder and in every model folder
         ider = eg_f[z].split('fold')[-1][3:]
         print(f'{z, ider}')
     
-        # load images
+        # label: right half, grey, half size, Otsu threshold -> binary
         gt = cv2.imread(gt_iroot+ider)
         gt = gt[:,gt.shape[1]//2:]
         gt = rgb2gray(gt)
@@ -74,6 +108,8 @@ def main():
         thresh_gt = threshold_otsu(gt)
         gt = (gt > thresh_gt)*1.
         
+        # each model family: average of the outputs of its models, grey, right half, half size, Otsu threshold -> binary
+        # charunet
         char_all = []
         for i in range(len(char_ds)):
             char_all.append(cv2.imread(char_ds[i]+ider))
@@ -84,6 +120,7 @@ def main():
         thresh_char = threshold_otsu(char)
         char = (char > thresh_char)*1.
         
+        # swinunetr2d
         s2_all = []
         for i in range(len(s2_ds)):
             s2_all.append(cv2.imread(s2_ds[i]+ider))
@@ -94,6 +131,7 @@ def main():
         thresh_s2 = threshold_otsu(s2)
         s2 = (s2 > thresh_s2)*1.
         
+        # unet2d
         u2_all = []
         for i in range(len(u2_ds)):
             u2_all.append(cv2.imread(u2_ds[i]+ider))
@@ -104,6 +142,7 @@ def main():
         thresh_u2 = threshold_otsu(u2)
         u2 = (u2 > thresh_u2)*1.
         
+        # unet3d
         u3_all = []
         for i in range(len(u3_ds)):
             u3_all.append(cv2.imread(u3_ds[i]+ider))
@@ -114,6 +153,7 @@ def main():
         thresh_u3 = threshold_otsu(u3)
         u3 = (u3 > thresh_u3)*1.
         
+        # contrastive, no pretraining
         cn_all = []
         for i in range(len(cn_ds)):
             cn_all.append(cv2.imread(cn_ds[i]+ider))
@@ -124,6 +164,7 @@ def main():
         thresh_cn = threshold_otsu(cn)
         cn = (cn > thresh_cn)*1.
         
+        # contrastive, no pretraining, reweighted
         cnr1_all = []
         for i in range(len(cnr1_ds)):
             cnr1_all.append(cv2.imread(cnr1_ds[i]+ider))
@@ -134,6 +175,7 @@ def main():
         thresh_cnr1 = threshold_otsu(cnr1)
         cnr1 = (cnr1 > thresh_cnr1)*1.
         
+        # contrastive, no pretraining, reweighted2
         cnr2_all = []
         for i in range(len(cnr2_ds)):
             cnr2_all.append(cv2.imread(cnr2_ds[i]+ider))
@@ -144,6 +186,7 @@ def main():
         thresh_cnr2 = threshold_otsu(cnr2)
         cnr2 = (cnr2 > thresh_cnr2)*1.
         
+        # contrastive, with pretraining
         cw_all = []
         for i in range(len(cw_ds)):
             cw_all.append(cv2.imread(cw_ds[i]+ider))
@@ -154,6 +197,7 @@ def main():
         thresh_cw = threshold_otsu(cw)
         cw = (cw > thresh_cw)*1.
         
+        # contrastive, with pretraining, reweighted
         cwr1_all = []
         for i in range(len(cwr1_ds)):
             cwr1_all.append(cv2.imread(cwr1_ds[i]+ider))
@@ -164,6 +208,7 @@ def main():
         thresh_cwr1 = threshold_otsu(cwr1)
         cwr1 = (cwr1 > thresh_cwr1)*1.
         
+        # contrastive, with pretraining, reweighted2
         cwr2_all = []
         for i in range(len(cwr2_ds)):
             cwr2_all.append(cv2.imread(cwr2_ds[i]+ider))
@@ -174,7 +219,8 @@ def main():
         thresh_cwr2 = threshold_otsu(cwr2)
         cwr2 = (cwr2 > thresh_cwr2)*1.
     
-        # for manual 
+        # manual annotation: the images whose path contains the compartment (folder name up to the first '_') and the
+        # file name; average, grey, top half, Otsu threshold -> binary, rot90(k=3)
         cmp = ider.split('/')[0].split('_')[0]
         str_z = ider.split('/')[1].split('.png')[0]
         
@@ -188,7 +234,7 @@ def main():
         thresh_man = threshold_otsu(man)
         man = np.rot90((man > thresh_man)*1., k=3)
     
-        # calculate dice
+        # Dice against the label (NaN for an image whose label is empty)
         if torch.sum(torch.from_numpy(gt)) > 0.:
             dice_man = mydice(torch.from_numpy(man.copy()), torch.from_numpy(gt.copy()))
             dice_u3 = mydice(torch.from_numpy(u3.copy()), torch.from_numpy(gt.copy()))
@@ -212,6 +258,7 @@ def main():
             print('gt sum is 0')
             dice_all.append([ider, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan,np.nan,np.nan,np.nan])
 
+    # ---- write the table
     dice_all_df = pd.DataFrame(dice_all, columns=['fname', 'manual','u2','u3','s2','charunet','cw','cwr1','cwr2','cn','cnr1','cnr2'])
     dice_all_df.to_csv('/home/username/shimogori/shimogori_adult/evaluation/segmentation/P0_models_vs_human/results/from_script/0metrics.csv')
 

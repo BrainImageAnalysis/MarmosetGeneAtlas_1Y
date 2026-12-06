@@ -7,6 +7,22 @@
 #SBATCH -e /home/username/slurm/log/%j-%a.error
 #SBATCH --mail-type=ALL
 
+# Gene sections to backlit sections, state 0 (rigid, started from the transform of ants.affine_initializer):
+# runs regme_gene01_affineinit_antspy2.py for one section.
+#
+# Submitted as one SLURM job per section by align_ish (ISH_2Dreg_slurm_state12_affineinit.ipynb and
+# ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb) and align_ish_tsure
+# (ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb):
+#   POSTTRAFO=... OUT=... fixed_n=... move_n=... bash call_regme_gene01_antspy2.sh
+#
+# Environment variables:
+#   POSTTRAFO  prefix of the transform files to write
+#   OUT        registered gene section to write (NIfTI)
+#   fixed_n    fixed image: registered backlit section smoothed across sections (out/01_backlit/10/filterd/)
+#   move_n     moving image: gene section (NIfTI)
+#
+# Set the folder in the cd line below to the folder of this script.
+
 srun echo "sh POSTTRAFO:" $POSTTRAFO
 srun echo "sh OUT:" $OUT
 srun echo "sh fixed_n:" $fixed_n

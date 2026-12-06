@@ -5,6 +5,18 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
 #SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+
+# ISBI 2023 pipeline, 2D registration of the backlit sections to the blockface images, state 0: rigid.
+# Called by align_bl in ISH_2Dreg_slurm_isbi.ipynb, which submits one SLURM job per section and passes the
+# environment variables:
+#   BL1       moving image: the backlit section before registration
+#   BF        blockface image of the section (registration target; defines the grid of the output)
+#   ODIR      output folder of this state; FNAME: file name of the section without extension
+#   BL0, BL2, PRETRAFO and STATE are passed as well; they do not enter the registration.
+# registration/2D/regme_avg1.sh holds the same commands.
+# Writes ${ODIR}/trafo/trafo_${FNAME}Composite.h5 (and InverseComposite.h5) and the registered section
+# ${ODIR}/img/${FNAME}.nii.gz (linear interpolation, value 1 outside the image).
+
 echo $HOSTNAME 
 
 
@@ -66,11 +78,21 @@ if true; then
 fi
 
 
-                #--initial-moving-transform [$BF,$MOVE,1] \         # 1: match by center of mass (common), 2: mass by point of origin (ie physical coordinates, as defined by image header). 
-
-
-                #-i $MOVE \                                         # -i, --initialize-transforms-per-stage (1)/0
-                #-o $OUT \                                          # -o, --output, outputTransformPrefix
-                #-r $BF \                                           # -r, --initial-moving-transform
-                #-n Linear \                                        # -n, --interpolation
-                #-t ${POSTTRAFO}Composite.h5 --default-value 1      # -t, --transform
+# Options of antsRegistration used above:
+#   -d 2                            image dimension
+#   --float 1                       compute with float, not double
+#   --write-composite-transform 1   write the transform as one file, <prefix>Composite.h5
+#   --initial-moving-transform      initial transform of the moving image: a transform file, or [target,moving,1]
+#                                   to align the two images by their centres of mass
+#   -o [prefix]                     prefix of the output transform files
+#   --transform                     Rigid[gradientStep], Affine[gradientStep] or
+#                                   SyN[gradientStep,updateFieldVarianceInVoxelSpace,totalFieldVarianceInVoxelSpace]
+#   -m Mattes[target,moving,weight] metric (Mattes mutual information) with its target image and weight
+#   -c [MxNxO,threshold,window]     iterations per level, convergence threshold, convergence window size
+#   -s MxNxO                        sigma of the Gaussian smoothing per level
+#   -f MxNxO                        shrink factor per level
+# Options of antsApplyTransforms used above:
+#   -d 2  image dimension        -v 1  verbose output        --float 1  compute with float, not double
+#   -i  image to transform          -r  reference image (defines the grid of the output)
+#   -o  output image                -n  interpolation
+#   -t  transform                   --default-value  value of pixels outside the input image

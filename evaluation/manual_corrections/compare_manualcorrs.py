@@ -12,6 +12,15 @@ Writes to <rerun>/rerun_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/<cmp>
   volumes.csv        Pearson r and Dice@0.5 between no / with / published for bmcr_map, subject_map, bmcr_img (lum.)
   edited_slices_pXX.png  edited slices: backlit | with corrections | without | prob with | prob without
   bmcr_map_views.png     BMCR maps (with / without / published), 3 coronal + 1 axial + 1 sagittal view
+
+Reads, for marmoset R08_0678 and the given compartment:
+  both rerun roots (written by rerun_2d.py, map2BMCR_rerun.py and rerun_seg.py): out/<cmp>/3/img/, 3/rgb/ and
+      3/log/<file>.args.json (names the backlit slice each section was registered to), out_seg/<cmp>/prob/,
+      out/<cmp>/3D/img3D_BMCR.nii.gz, out_seg/<cmp>/3D/img3D_BMCR.nii.gz and subject_map.nii.gz
+  ISH_reg_pipeline_data/R08_0678/out/<cmp>/3/img/ (published registered sections, if present)
+  PROCESSED/by_gene_all_reallinks/<--gene>/bmcr_map.nii.gz, subject_map.nii.gz, bmcr_img.nii.gz (published volumes)
+  input_fixes_nomanualcorrs.csv (next to this script) and ../preprocessed_slice_comparison/slice_changes.csv
+In the tables and figures "no" = rerun without the manual corrections, "with" = rerun with them, "pub" = published.
 """
 import argparse, csv, glob, os, re, sys
 import numpy as np, nibabel as nib
@@ -20,10 +29,10 @@ MNT = os.path.expanduser("~/projects_mnt/")
 RR = MNT + "ISH_reg_pipeline_rerun_noslurm/"
 ROOTS = {"no": RR + "rerun_noslurm_nomanualcorrs/", "with": RR + "rerun_noslurm_withmanualcorrs/"}
 DATA = MNT + "ISH_reg_pipeline_data/"
-PROC = MNT + "PROCESSED/by_gene_all_reallinks/"
+PROC = MNT + "PROCESSED/by_gene_all_reallinks/"   # published volumes, one folder per gene map
 TEMPLATE = MNT + "skibbe_database/template/STPT/new_ref_bl.nii"
 HERE = os.path.dirname(os.path.abspath(__file__))
-SC = os.path.join(HERE, "..", "preprocessed_slice_comparison", "slice_changes.csv")
+SC = os.path.join(HERE, "..", "preprocessed_slice_comparison", "slice_changes.csv")   # slices changed by hand
 MID = "R08_0678"
 
 
@@ -41,11 +50,14 @@ def tissue(a):
 
 
 def dice(a, b):
+    """Dice of two boolean arrays; NaN if both are empty."""
     s = a.sum() + b.sum()
     return float(2 * (a & b).sum() / s) if s else float("nan")
 
 
 def ncc(a, b, m=None):
+    """Pearson correlation of two arrays (inside the boolean mask m, if given); NaN with fewer than 3 values or no
+    variance."""
     a, b = a.ravel(), b.ravel()
     if m is not None:
         a, b = a[m.ravel()], b[m.ravel()]
@@ -53,17 +65,20 @@ def ncc(a, b, m=None):
 
 
 def lum(rgb):
+    """Luminance 0.299 R + 0.587 G + 0.114 B of an RGB NIfTI image (0..255); other images are returned as float32."""
     d = np.asanyarray(rgb.dataobj)
     return 0.299 * d["R"].astype(np.float32) + 0.587 * d["G"] + 0.114 * d["B"] if d.dtype.names else d.astype(np.float32)
 
 
 def new_file(p):
+    """Refuse to write over an existing file."""
     if os.path.lexists(p):
         sys.exit(f"refused to overwrite {p}")
     return p
 
 
 def main():
+    """Write per_slice.csv, volumes.csv and the figures for one compartment (see the top of this file)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--cmp", required=True); ap.add_argument("--gene", required=True)
     a = ap.parse_args()
@@ -79,12 +94,15 @@ def main():
             if r["marmoset"] == MID and r["compartment"] == a.cmp and r["change"].lower() != "none":
                 sheet[r["file"]] = f"{r['change']} [{r['level']}]"
 
+    # per slice (state 3, in backlit space): tissue Dice of each version with the backlit slice it was registered to,
+    # and agreement between the two reruns (registered image and segmentation probability)
     s3 = {k: sorted(glob.glob(f"{v}{MID}/out/{a.cmp}/3/img/img_*.nii.gz")) for k, v in ROOTS.items()}
     if not s3["no"] or len(s3["no"]) != len(s3["with"]):
         sys.exit(f"state 3 incomplete: {len(s3['no'])} vs {len(s3['with'])} slices")
     rows = []
     for f_no, f_w in zip(s3["no"], s3["with"]):
         fn = os.path.basename(f_no); sid = fn[4:-7]
+        # slice number from the file id: id = 10000 + 12 * slice + (compartment number - 1)
         z = (int(sid) - 10000 - (int(a.cmp[:2]) - 1)) // 12
         import json
         fixed_n = json.load(open(f"{ROOTS['no']}{MID}/out/{a.cmp}/3/log/{fn}.args.json"))["FIXED_N"]
@@ -122,7 +140,8 @@ def main():
               + f" | no vs with: img ncc {m('ncc_img_no_vs_with'):.3f}"
               + (f", prob ncc {m('prob_ncc_no_vs_with'):.3f}" if "prob_ncc_no_vs_with" in grp[0] else ""))
 
-    # volumes
+    # volumes: Pearson r (inside the template for the BMCR volumes) and Dice at 0.5 between the three versions
+    # name -> (file under a rerun root, file in the published gene folder)
     vols = {"bmcr_map": ("out_seg/{c}/3D/img3D_BMCR.nii.gz", "bmcr_map.nii.gz"),
             "subject_map": ("out_seg/{c}/3D/subject_map.nii.gz", "subject_map.nii.gz"),
             "bmcr_img": ("out/{c}/3D/img3D_BMCR.nii.gz", "bmcr_img.nii.gz")}
@@ -161,10 +180,11 @@ def main():
         for r in vrows:
             print("  ", {k: v for k, v in r.items() if not k.startswith("vox")})
 
-    # figures
+    # figures: pages of up to 8 rebuilt slices (backlit | with | without | prob with | prob without) ...
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     rgbdir = {k: f"{v}{MID}/out/{a.cmp}/3/rgb/" for k, v in ROOTS.items()}
     def rgb(k, sid):
+        """RGB slice sid of rerun k ("no" or "with") as an array (rows, columns, 3)."""
         d = np.asanyarray(nib.load(f"{rgbdir[k]}imgRGB_{sid}.nii.gz").dataobj)
         return np.stack([d["R"], d["G"], d["B"]], -1)
     for page in range(0, len(ed), 8):
@@ -188,6 +208,8 @@ def main():
                                         if t.startswith("WITH") else ""), fontsize=8)
         fig.suptitle(f"{a.gene}: slices rebuilt from the original PNG (state 3, in backlit space)", fontsize=10)
         fig.tight_layout(); fig.savefig(new_file(f"{out}edited_slices_p{page // 8 + 1:02d}.png"), dpi=80); plt.close(fig)
+    # ... and the BMCR map of the three versions: coronal planes y = 140, 200, 260, the middle axial plane and one
+    # sagittal plane
     if "bmcr_map" in V:
         d = V["bmcr_map"]; ys = [140, 200, 260]
         fig, ax = plt.subplots(3, 5, figsize=(15, 9))

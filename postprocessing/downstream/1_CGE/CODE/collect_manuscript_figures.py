@@ -6,6 +6,9 @@
 The files are COPIES of figures made by make_figures.py, make_figures_print_layout.py and the analysis notebook
 (sources listed in FIGURES below and in VIS/FOR_MANUSCRIPT/README.md). Rerun this script after remaking any of them:
     cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python collect_manuscript_figures.py
+
+Reads:  VIS/fullvox_ninit5/<source>.png and .svg (SRC; the sources are the third entry of each row of FIGURES / ALTERNATIVES)
+Writes: the copies, and VIS/FOR_MANUSCRIPT/README.md (table of file name, figure label and source)
 """
 import os, shutil, filecmp
 
@@ -36,6 +39,9 @@ ALTERNATIVES = [
 
 
 def copy(items, dst):
+    """Copy the png and svg of every (name, label, source) in `items` from SRC into `dst` as <name>.png / .svg.
+    A missing png is an error; a missing svg is skipped. A file that is already identical is not copied again.
+    Returns one markdown table row per item for the README."""
     os.makedirs(dst, exist_ok=True)
     rows = []
     for name, label, src in items:
@@ -56,6 +62,7 @@ def copy(items, dst):
 
 
 def main():
+    """Copy FIGURES and ALTERNATIVES and write VIS/FOR_MANUSCRIPT/README.md."""
     rows = copy(FIGURES, DST)
     alt = copy(ALTERNATIVES, os.path.join(DST, 'alternatives'))
     readme = '\n'.join([

@@ -5,6 +5,22 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
 #SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+
+# Gene section to backlit section, rigid, with the ANTs command-line programs
+# (antsRegistration, then antsApplyTransforms).
+# Same transform, metric and resolution levels as the transform type ish_affineinit_state0 of
+# registration/myregfun4.py, which the notebooks of this folder run through call_regme_gene01_antspy2.sh.
+# That type starts from the transform of ants.affine_initializer, this script from [BF,BL1,1].
+# The notebooks of this folder do not call this script. registration/regme_gene_01.sh holds the same commands;
+# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_gene_01.sh
+#
+# Environment variables:
+#   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz
+#   FNAME     name of the section, without extension
+#   BF        fixed image
+#   BL1       moving image
+#   STATE, BL0, BL2, PRETRAFO   printed or stored only, not used by the commands
+
 echo $HOSTNAME 
 
 

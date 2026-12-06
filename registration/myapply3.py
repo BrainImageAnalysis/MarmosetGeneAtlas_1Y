@@ -1,3 +1,21 @@
+"""ANTsPy `apply_transforms` as used by the ISH registration scripts.
+
+Copy of the ANTsPy module that defines `ants.apply_transforms`. The function is named `myapply` here.
+What the callers rely on:
+  - the value outside the moving image is fixed to 1 (`--default-value 1`). A `defaultvalue` argument passed by a
+    caller goes to `**kwargs` and is not read;
+  - `threedflag=True` calls `antsApplyTransforms` with `-d 3`, linear interpolation and the value 0 outside the
+    moving image;
+  - `compose=<name>` writes the transforms as one displacement field `<name>.nii.gz` and returns this file name;
+  - a line is printed at the start of each call.
+
+Use:
+    from myapply3 import myapply
+    ants.apply_transforms = myapply
+Used by `registration/2D/regme_*_antspy2*.py`, `registration/3D/apply_avg3D_01_seg_antspy.py`,
+`registration/3D/ISH_3D_recon_adult-3D.ipynb` and `evaluation/manual_corrections/rerun_2d.py`. `myregfun3.py` and
+`myregfun4.py` set `ants.apply_transforms = myapply` when they are imported.
+"""
 import ants as ants
 
 __all__ = ['apply_transforms']
@@ -7,7 +25,7 @@ import os
 from ants.core import ants_image as iio
 from ants import utils
 
-# ants.apply_transform
+# takes the place of ants.apply_transforms
 def myapply(fixed, moving, transformlist,
                      interpolator='linear', imagetype=0, 
                      whichtoinvert=None, compose=None, verbose=False, threedflag=False,
@@ -138,6 +156,7 @@ def myapply(fixed, moving, transformlist,
                 else:
                     mytx = mytx + ['-t', transformlist[i]]
 
+            # 3D call: linear interpolation, value 0 outside the moving image
             if threedflag:
                 args = ['-v', str(1),
                         '-d', str(3),
@@ -160,6 +179,7 @@ def myapply(fixed, moving, transformlist,
                         '--default-value','1',
                         '-n', interpolator]
                 args = args + mytx
+            # with compose: the transforms are written as one displacement field <compose>.nii.gz
             tfn = '%s.nii.gz' % compose if compose is not None else 'NA'
             if compose is not None and threedflag==False:
                 mycompo = '[%s,1]' % tfn

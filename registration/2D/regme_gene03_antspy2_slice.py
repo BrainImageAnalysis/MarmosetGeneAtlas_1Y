@@ -1,3 +1,32 @@
+"""Gene section to backlit section, state 2 for chosen sections: SyN registration of one section with ANTsPy.
+
+`align_ish_slice` and `align_ish_tsure_slice` in `ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb` submit
+`call_regme_gene03_antspy2_slice.sh` as one SLURM job per section; it runs this script.
+
+Command line:
+    python regme_gene03_antspy2_slice.py --PRETRAFO <start.h5> --POSTTRAFO <prefix> --BL0_N <nii> --BL2_N <nii>
+        --FIXED_N <nii> --CMPFIL_N <nii> --MOVE_N <nii> --OUT <out.nii.gz>
+
+    --PRETRAFO    transform to start from: `Composite.h5` of this section from the state before
+    --POSTTRAFO   prefix of the transform files to write; the composite transform is `<prefix>Composite.h5`
+    --BL0_N       registered gene section before this one, from the state before
+    --BL2_N       registered gene section after this one, from the state before
+    --FIXED_N     fixed image: registered backlit section smoothed across sections (`out/01_backlit/10/filterd/`)
+    --CMPFIL_N    registered gene section smoothed across sections (`filterd/` of the state before)
+    --MOVE_N      moving image: gene section (input NIfTI)
+    --OUT         registered gene section to write
+
+All images are read with a pixel spacing of 1.
+`ants.registration` and `ants.apply_transforms` are replaced by `myreg` (`registration/myregfun4.py`) and
+`myapply` (`registration/myapply3.py`).
+Transform type `ish_state2_slice`: SyN (gradient step 0.03), shrink factors 32, 16, 8, 4 and 2. The moving image is
+compared (Mattes mutual information) with four fixed images: FIXED_N (weight 1), CMPFIL_N (0.25), BL0_N (0.25)
+and BL2_N (0.25).
+The registered section is written on the grid of the fixed image with linear interpolation; pixels that fall
+outside the moving image get the value 1.
+
+`regme_gene03_antspy2.py` is the same script with the transform type `ish_state2` (gradient step 0.01).
+"""
 import ants
 import os
 import sys
@@ -15,6 +44,7 @@ ants.apply_transforms = myapply
 
 
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
+    """Register MOVE_N to FIXED_N, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
 
     
     if True:
@@ -57,6 +87,7 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
 
 
 def main():
+    """Read the command-line arguments and call `run_reg`."""
         
     parser = argparse.ArgumentParser(description='2d ish to bl registration state 2')
     parser.add_argument('--PRETRAFO', action='store', dest='PRETRAFO')

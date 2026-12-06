@@ -1,6 +1,9 @@
 """Overview of the Visium clusters of patch 3922 on its H&E image, in the colours used for the rows of the main figure.
 
 usage: python 16_figure_clusters_overview_svg.py
+       visium_aua1_pipeline.ipynb runs it (Step 5).
+
+Inputs: outputs/visium_3922_processed.h5ad (01_visium_clusters.py) and spatial/tissue_hires_image.png of the patch (H&E).
 
 Clusters come from 01_visium_clusters.py (Leiden, fixed settings). The seven clusters shown in the main figure use
 the published cluster numbers and the same colours as in its column 1 (tab10 by published number). The reproduced
@@ -27,6 +30,7 @@ TAB = plt.get_cmap('tab10').colors
 OTHER = '#c8c8c8'
 HE_FADE, SPOT_UM = va.HE_FADE, 85.0
 
+# ---------------- clusters, H&E image and spot positions (hires image pixels: x = column, y = row)
 P = vb.Patch('3922_724_AuA1')
 ad = an.read_h5ad(f'{v.OUT}/visium_3922_processed.h5ad'); ad = ad[ad.obs.in_tissue == 1]
 sf = P.scalefactors(); hs = sf['tissue_hires_scalef']
@@ -37,6 +41,7 @@ cl = ad.obs['clusters'].astype(int).to_numpy()
 pad = 40
 xl = (xy[:, 0].min() - pad, xy[:, 0].max() + pad); yl = (xy[:, 1].max() + pad, xy[:, 1].min() - pad)
 
+# ---------------- layout (inches) and spots: clusters without a published number first, then the seven named ones
 W = 85 * MM; panel = 62 * MM
 H = panel * (yl[0] - yl[1]) / (xl[1] - xl[0]) + 12 * MM          # + room for headers and the scale bar below
 fig = plt.figure(figsize=(W, H))
@@ -49,6 +54,7 @@ for rep, pub in REPRO_TO_PUB.items():
     m = cl == rep
     ax.scatter(xy[m, 0], xy[m, 1], s=s_spot, color=va.cluster_colour(pub), lw=0, rasterized=True)
 ax.set_xlim(*xl); ax.set_ylim(*yl); ax.set_xticks([]); ax.set_yticks([])
+# 1 mm scale bar
 um_px = P.um_per_fullres() / hs                                     # um per hires px (from the 100 um spot pitch)
 yb = yl[0] + 0.035 * (yl[0] - yl[1])                                # just below the image (y axis is inverted)
 ax.plot([xl[0], xl[0] + 1000 / um_px], [yb] * 2, 'k-', lw=1.5, solid_capstyle='butt', clip_on=False)
@@ -63,6 +69,7 @@ for col, num, gene in entries:
     if gene:
         fig.text(x0 + 5.0 * MM / W, y, gene, fontsize=7, va='center', style='italic')
     y -= dy
+# save; the font name in the SVG is rewritten to Arial
 out = f'{va.FIG_A}/fig_supp_clusters_3922_724_AuA1'
 fig.savefig(out + '.svg', dpi=300); fig.savefig(out + '.png', dpi=300)
 s = open(out + '.svg').read(); s = re.sub(r"'?Liberation Sans'?", 'Arial', s); open(out + '.svg', 'w').write(s)

@@ -1,8 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Get and split files for training and testing.
+Get the image and label stacks for training and split them into training and testing sets.
 P0 images and GePS-generated labels used for training and testing.
+
+A stack is a folder of PNG files, one file per section. The label folder has the path of the image
+folder with 'image' replaced by 'label'.
+
+Called by segmentation_train.py (steps 0 to 3).
+Input: /home/username/shimogori/shimogori_P0/p0_char_screen_list.txt, one stack per line. The lines that
+contain 'done' are used; the folder path is the text before '  --'.
+Output: lists of folder paths. No files are written.
+
+The file is the same in `unet2d/` and `unet3d/`; the copy in `swinunetr2d_nohistogrammatching/`
+differs in the text of the progress messages only.
 """
 
 import os
@@ -19,8 +30,13 @@ import skimage
 import pprint
 
 
-# 1
 def get_gene_list():
+    """Read the list of stacks and return the image folders and the label folders.
+
+    The image folder of a stack is the text before '  --' in its line, with a '/' at the end. The label
+    folder is the same path with 'image' replaced by 'label'.
+    Returns (image_matched_cmps, label_matched_cmps): two lists of folder paths in the same order.
+    """
     print('in get_gene_list .................................................')
     path_ls = []
     with open('/home/username/shimogori/shimogori_P0/p0_char_screen_list.txt','r') as f:
@@ -35,21 +51,25 @@ def get_gene_list():
     
     return image_matched_cmps, label_matched_cmps
 
-# 2 split gene lists into training and testing sets
 def train_test_split(image_matched_cmps, label_matched_cmps):
+    """Split the stacks at random into 80 % for training and 20 % for testing.
+
+    Uses the global random number generator of numpy (the seed is set in segmentation_train.py).
+    Returns (train_images_, train_labels_, test_images_, test_labels_): lists of folder paths.
+    """
     print('in train_test_split ..............................................')
     indices = np.random.permutation(len(image_matched_cmps))
     split = int(len(image_matched_cmps)*0.8)
     train_idx, test_idx = indices[:split], indices[split:]
 
-    # do splits
+    # image and label folders of the two sets
     train_images_ = [image_matched_cmps[x] for x in train_idx]
     train_labels_ = [label_matched_cmps[x] for x in train_idx]
     
     test_images_ = [image_matched_cmps[x] for x in test_idx]
     test_labels_ = [label_matched_cmps[x] for x in test_idx]
     
-    # sanity check
+    # the image and label lists have the same length and every stack is in one of the two sets
     assert(len(train_images_) == len(train_labels_))
     assert(len(test_images_) == len(test_labels_))
     assert(len(train_images_)+len(test_images_) == len(image_matched_cmps))
@@ -61,8 +81,13 @@ def train_test_split(image_matched_cmps, label_matched_cmps):
     return train_images_, train_labels_, test_images_, test_labels_
 
 
-# 3 check if the number of images and labels == 60 (training on P0) etc.
 def check_num_images_labels(train_images_, train_labels_, test_images_, test_labels_):
+    """Keep the stacks that are complete.
+
+    A stack is kept when its image folder and its label folder each hold exactly 60 PNG files and the
+    image file at index 5 of the folder listing has three dimensions (height, width, colour channel).
+    Returns the filtered lists (train_images, train_labels, test_images, test_labels).
+    """
     print('in check_num_images_labels........................................')
     train_images = []
     train_labels = []

@@ -36,7 +36,8 @@ Commands
                            disk is not changed. Rule: a <cmp>_rotated/ PNG folder takes precedence over <cmp>/
                            (only R08_0457/02_gene_rotated exists).
         action=copy_slice  all five files copied from another slice of the same data folder (source=img_<Y>).
-      Also regenerates one untouched slice and reports whether it equals the data file (checks the regeneration).
+      Also regenerates up to three untouched slices from the middle of the stack and reports whether they equal the
+      data files (checks the regeneration).
   update   --mid M --cmp C --slices NNN,NNN|all --reason "..." [--fixes input_fixes.csv]
       After PNG edits: regenerate those slices of a prepared input (action from the fixes CSV, default regen).
       Old files -> <input>/superseded_<stamp>/; the gene's out/<C>/<state>/ folders and stacks are moved to
@@ -54,28 +55,31 @@ import argparse, csv, glob, hashlib, json, math, os, re, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 
-MNT = os.path.expanduser("~/projects_mnt/")   # same mount names on the laptop and the remote machine
-DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")
-RAW = os.environ.get("SHIMO_RAW", MNT + "ISH_reg_pipeline_raw/")
-PNG = os.environ.get("SHIMO_PNG", MNT + "shimogori_adult_pngs/")
+MNT = os.path.expanduser("~/projects_mnt/")   # folder that holds the mounted data folders
+DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")   # published input NIfTIs and registration output
+RAW = os.environ.get("SHIMO_RAW", MNT + "ISH_reg_pipeline_raw/")      # img_ NIfTIs used by action=raw
+PNG = os.environ.get("SHIMO_PNG", MNT + "shimogori_adult_pngs/")      # section PNGs: <MID>/img2d/compartments/<cmp>/
 REPO = os.environ.get("SHIMO_REPO", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")) + "/")  # repo holding this script
-ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")
+ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")   # default --root (all output)
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(REPO, "registration")
-NB = os.path.join(REG, "preprocessing", "create_bl_gene_niftis_byslice.ipynb")
+NB = os.path.join(REG, "preprocessing", "create_bl_gene_niftis_byslice.ipynb")   # its functions regenerate the NIfTIs
+# folder name of a state -> its registration script in registration/2D/
 SCRIPTS = {0: "regme_gene01_affineinit_antspy2.py", 1: "regme_gene02_antspy2.py", 3: "regme_gene03_antspy2.py"}
 CODE_STATE = {0: 0, 1: 1, 3: 2}   # folder name -> state number in align_ish (sets the filterd/ smoothing)
-PREV = {1: 0, 3: 1}
-VARIANTS = ("img", "imgR", "imgG", "imgB", "imgRGB")
+PREV = {1: 0, 3: 1}               # state -> the state whose output it starts from
+VARIANTS = ("img", "imgR", "imgG", "imgB", "imgRGB")   # the five files of a slice: grey, R, G, B and RGB image
 D = lambda *p: os.path.join(*p)
 
 
 # ----------------------------------------------------------------------------------------------- safety
 def _real(p):
+    """Path with symbolic links resolved, ending with '/'."""
     return os.path.realpath(p).rstrip("/") + "/"
 
 
 def check_root(root):
+    """Exit if --root lies inside, or contains, one of the data folders DATA, RAW, PNG. Returns the resolved root."""
     r = _real(root)
     for protected in (DATA, RAW, PNG):
         if r.startswith(_real(protected)) or _real(protected).startswith(r):
@@ -91,6 +95,7 @@ def new_file(path):
 
 
 def md5(p):
+    """MD5 checksum of a file (hex string)."""
     h = hashlib.md5()
     with open(p, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
@@ -103,6 +108,9 @@ _NB = {}
 
 
 def nb():
+    """Functions and settings of the preprocessing notebook (NB), as a dict of names.
+    Runs cells 2, 4, 6, 8 and 10 of the notebook (imports, global settings, helpers, cleanup parameters, processing
+    functions; cells are counted from 0, markdown cells included) the first time it is called."""
     if not _NB:
         cells = json.load(open(NB))["cells"]
         for i in (2, 4, 6, 8, 10):
@@ -111,6 +119,7 @@ def nb():
 
 
 def current_png(mid, cmp, nnn):
+    """Path of the PNG of slice nnn in the compartment folder; NNN_mirrored.png is taken before NNN.png."""
     cdir = f"{PNG}{mid}/img2d/compartments/{cmp}/"
     for name in (f"{nnn:03d}_mirrored.png", f"{nnn:03d}.png"):
         if os.path.isfile(cdir + name):
@@ -119,6 +128,8 @@ def current_png(mid, cmp, nnn):
 
 
 def slice_of(cmp, fname):
+    """Slice number (0-based) from a NIfTI file name <variant>_<X>.nii.gz, where
+    X = 10000 + 12 * slice + (compartment number - 1) and the compartment number is the first two characters of cmp."""
     return (int(re.search(r"_(\d+)\.nii", fname).group(1)) - 10000 - (int(cmp[:2]) - 1)) // 12
 
 
@@ -165,16 +176,20 @@ def regen_variants(mid, cmp, nnn, png=None, fill_corners=False, info=None):
 
 
 def save_like_notebook(arr, path):
+    """Write arr with the notebook's _save_nifti (3D for an RGB array, else 2D). An existing file is refused."""
     nb()["_save_nifti"](arr, new_file(path), ndim=3 if arr.ndim == 3 else 2)
 
 
 def equal_to_file(arr, path, tol=1e-6):
+    """True if the NIfTI at path has the shape of arr and differs from it by at most tol."""
     import numpy as np, nibabel as nib
     b = nib.load(path).get_fdata()
     return b.shape == arr.shape and float(np.abs(b - arr).max()) <= tol
 
 
 def cmd_prepare(a):
+    """prepare: copy the input folder of one compartment to <root>/<MID>/<cmp>/ and apply the fixes of the fixes CSV.
+    Writes RERUN_INPUT.json (what was copied and replaced, with md5s, and the regeneration check) into the new folder."""
     root = check_root(a.root)
     src, dst = f"{DATA}{a.mid}/{a.cmp}/", f"{root}{a.mid}/{a.cmp}/"
     if not os.path.isdir(src):
@@ -189,11 +204,13 @@ def cmd_prepare(a):
     os.makedirs(os.path.dirname(tmp.rstrip("/")), exist_ok=True)
     shutil.copytree(src, tmp, copy_function=shutil.copy2)
     log = dict(created=datetime.now().isoformat(timespec="seconds"), source_folder=src, root=root, fixes=[])
+    # apply each fix to the temporary copy
     for r in fixes:
         f, act = r["file"], r["action"]
         sid = re.search(r"_(\d+)\.nii", f).group(1)
         nnn = slice_of(a.cmp, f)
         entry = dict(file=f, slice=nnn, action=act, source=r.get("source", ""), note=r.get("note", ""), replaced={})
+        # copy_slice: the five files are copied from another slice of the same data folder
         if act == "copy_slice":
             ssid = re.search(r"_(\d+)", r["source"]).group(1)
             for v in VARIANTS:
@@ -204,6 +221,7 @@ def cmd_prepare(a):
                 if old: os.remove(t_)   # only ever inside the new (temporary) copy
                 shutil.copy2(s_, t_)
                 entry["replaced"][v] = dict(old_md5=old, new_md5=md5(t_), from_=s_)
+        # regenerate the files from a PNG; for action=raw img_ is then copied from ISH_reg_pipeline_raw
         elif act in ("raw", "regen", "regen_png", "regen_rotated"):
             given = None
             if act in ("regen_png", "regen_rotated"):   # source = PNG path relative to the compartment folder,
@@ -235,7 +253,8 @@ def cmd_prepare(a):
         print(f"  {f}: {act} -> replaced {sorted(entry['replaced'])}")
         log["fixes"].append(entry)
 
-    # check the regeneration on one untouched slice: should equal the data file if that slice was never hand-edited
+    # check the regeneration on up to three untouched slices from the middle of the stack: a regenerated file should
+    # equal the data file if that slice was never hand-edited
     fixed = {re.search(r"_(\d+)\.nii", r["file"]).group(1) for r in fixes}
     others = [p for p in sorted(glob.glob(f"{src}img_*.nii.gz")) if re.search(r"_(\d+)\.nii", p).group(1) not in fixed]
     chk = {}
@@ -282,6 +301,7 @@ def cmd_update(a):
         info["png"] = png
         new[f] = (info, arrs)
         print(f"  regenerated {f} from {png}", flush=True)
+    # move the replaced input files to superseded_<stamp>/ and write the regenerated ones
     sup = f"{inp}superseded_{stamp}/"
     os.makedirs(sup)
     log = json.load(open(inp + "RERUN_INPUT.json"))
@@ -300,6 +320,7 @@ def cmd_update(a):
         info["changed_variants"] = changed
         upd["slices"].append(info)
         print(f"  {f}: {'changed ' + str(changed) if changed else 'unchanged (identical bytes)'}")
+    # move the registration output and the stacks of this compartment aside
     moved = []
     for st in sorted(glob.glob(out + "[0-9]*")):
         os.makedirs(f"{out}superseded_{stamp}/", exist_ok=True)
@@ -307,6 +328,7 @@ def cmd_update(a):
     for s_ in sorted(glob.glob(f"{stacks}{a.cmp}_state*.nii.gz")):
         os.makedirs(f"{stacks}superseded_{stamp}/", exist_ok=True)
         os.rename(s_, f"{stacks}superseded_{stamp}/{os.path.basename(s_)}"); moved.append(s_)
+    # record the update in RERUN_INPUT.json
     upd["moved_outputs"] = moved
     log.setdefault("updates", []).append(upd)
     tmpj = inp + "RERUN_INPUT.json.tmp"
@@ -319,6 +341,7 @@ _MOD = {}
 
 
 def _script(state):
+    """The registration script of a state (registration/2D/, see SCRIPTS), imported as a module once."""
     if state not in _MOD:
         import importlib.util
         sys.path.insert(0, REG)
@@ -343,6 +366,8 @@ def _with_log(logf, fn, *args):
 
 
 def job_state(state, kw, logf):
+    """Register one slice in one state with run_reg() of the state's script; kw holds its arguments (file paths).
+    The output of the registration goes to logf. Returns the run time in seconds."""
     m = _script(state)
     if state == 0:
         return _with_log(logf, m.run_reg, kw["POSTTRAFO"], kw["OUT"], kw["fixed_n"], kw["move_n"])
@@ -351,7 +376,10 @@ def job_state(state, kw, logf):
 
 
 def job_channels(trafo, fixed_img, moves, outs, logf):
+    """Apply the state-3 transform of one slice to its channel images (moves -> outs) on the grid of fixed_img
+    (linear interpolation, value 1 outside the image). Returns the run time in seconds."""
     def run():
+        """Warp each channel image with the transform and write it; an existing output file is refused."""
         import ants, nibabel as nib, numpy as np
         sys.path.insert(0, REG)
         from myapply3 import myapply
@@ -374,7 +402,10 @@ def bl_mid_auto(mid, cmp):
 
 
 def save_filterd(odir_im, odir_fil, code_state):
-    """save_filterd_niis() of the notebook, without the plots."""
+    """save_filterd_niis() of the notebook, without the plots.
+    Stacks the registered slices of odir_im, smooths the stack with a Gaussian (sigma in pixels: 3, 3 in the plane and
+    7, 5 or 3 across slices, depending on code_state; value 1 outside the stack), averages it with its mirror image
+    along axis 1 and writes one 2D NIfTI per slice to odir_fil. The next state reads these files (CMPFIL_N)."""
     import numpy as np, nibabel as nib, skimage.filters
     fs = sorted(glob.glob(odir_im + "img_*.nii.gz"))
     for z, f in enumerate(fs):
@@ -392,7 +423,9 @@ def save_filterd(odir_im, odir_fil, code_state):
 
 
 def create_stack(odir_im, out_path, pattern="img_*.nii.gz", rgb=False):
-    """create_stack() / create_rgb_stack() from the notebooks."""
+    """create_stack() / create_rgb_stack() from the notebooks.
+    Writes the slices of odir_im as one 3D NIfTI (out_path) with axis 1 = slice axis: uint8 (values x 255), or the
+    RGB values with rgb=True. Affine diag(-25, -100, -25), pixdim 25, 100, 25 (x, slice axis, z)."""
     import numpy as np, nibabel as nib
     fs = sorted(glob.glob(odir_im + pattern))
     for z, f in enumerate(fs):
@@ -401,6 +434,7 @@ def create_stack(odir_im, out_path, pattern="img_*.nii.gz", rgb=False):
         if z == 0:
             vol = np.zeros((d.shape[0], d.shape[1], len(fs)), dtype=d.dtype)
         vol[:, :, z] = d
+    # (rows, columns, slices) -> (columns, slices, rows)
     vol = np.transpose(vol, (1, 2, 0))
     ni = nib.Nifti1Image(vol, affine=t.affine)
     ni.affine[0, 0], ni.affine[1, 1], ni.affine[2, 2] = -25, -100, -25
@@ -415,6 +449,8 @@ def create_stack(odir_im, out_path, pattern="img_*.nii.gz", rgb=False):
 
 
 def build_rgb(odir3):
+    """Join the registered imgR_, imgG_ and imgB_ of each state-3 slice into rgb/imgRGB_<X>.nii.gz (uint8 R, G, B per
+    pixel, values x 255). Files that exist are kept."""
     import numpy as np, nibabel as nib
     os.makedirs(odir3 + "rgb/", exist_ok=True)
     for f in sorted(glob.glob(odir3 + "img/img_*.nii.gz")):
@@ -429,6 +465,8 @@ def build_rgb(odir3):
 
 
 def run_pool(jobs, n, label):
+    """Run jobs = [(name, function, arguments)] in n processes and print one progress line per finished job.
+    Exits with the list of failed jobs if any job raised an error."""
     t0, done, fails = time.time(), 0, []
     with ProcessPoolExecutor(max_workers=n) as ex:
         futs = {ex.submit(fn, *args): name for name, fn, args in jobs}
@@ -445,6 +483,8 @@ def run_pool(jobs, n, label):
 
 
 def cmd_register(a):
+    """register: run the chosen states for one compartment, the slices of a state in parallel. After a complete state
+    filterd/ and a stack in out/stacks/ are written; with --channels also the R, G, B and RGB images of state 3."""
     root = check_root(a.root)
     os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(a.threads)
     os.environ["OMP_NUM_THREADS"] = os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -454,6 +494,7 @@ def cmd_register(a):
     inp = f"{root}{a.mid}/{a.cmp}/"
     if not os.path.exists(inp + "RERUN_INPUT.json"):
         sys.exit(f"no prepared input {inp} (run: prepare --mid {a.mid} --cmp {a.cmp})")
+    # fixed images: the filtered backlit slices (state 10) of the backlit marmoset
     blmid = bl_mid_auto(a.mid, a.cmp) if a.bl_mid == "auto" else a.bl_mid
     bl_f = sorted(glob.glob(f"{DATA}{blmid}/out/01_backlit/10/filterd/img_*.nii.gz"))
     cmp_f = sorted(glob.glob(inp + "img_*.nii.gz"))
@@ -461,6 +502,7 @@ def cmd_register(a):
         sys.exit(f"no filtered backlit in {DATA}{blmid}/out/01_backlit/10/filterd/")
     print(f"{a.mid}/{a.cmp}: {len(cmp_f)} slices, fixed = {blmid} backlit ({len(bl_f)} slices), states {states}, "
           f"{a.jobs} jobs x {a.threads} threads")
+    # backlit slice for gene slice z; if the two stacks differ in length the slice index is scaled (rounded up)
     fixed_of = lambda z: bl_f[math.ceil(len(bl_f) / len(cmp_f) * z)] if len(bl_f) != len(cmp_f) else bl_f[z]
     out = f"{root}{a.mid}/out/{a.cmp}/"
     stacks = f"{root}{a.mid}/out/stacks/"
@@ -476,6 +518,7 @@ def cmd_register(a):
         json.dump(dict(started=datetime.now().isoformat(timespec="seconds"), state=st, code_state=CODE_STATE[st],
                        script=SCRIPTS[st], input=inp, fixed_backlit_mid=blmid, threads=a.threads, jobs=a.jobs,
                        argv=sys.argv), open(f"{od}log/RUN_{datetime.now():%Y%m%d_%H%M%S}.json", "w"), indent=1)
+        # states 1 and 3 start from the images, transforms and filtered images of the previous state
         if st in PREV:
             pd_ = f"{out}{PREV[st]}/"
             prev_img = sorted(glob.glob(pd_ + "img/img_*.nii.gz"))
@@ -511,6 +554,7 @@ def cmd_register(a):
             jobs.append((FNAME, job_state, (st, kw, f"{od}log/{FNAME}.log")))
         print(f"state {st}: {len(jobs)} slices to run -> {od}")
         run_pool(jobs, a.jobs, f"state {st}")
+        # after a complete state: filtered images and the stack of the registered slices
         n_img = len(glob.glob(od + "img/img_*.nii.gz"))
         if n_img == len(cmp_f) and not glob.glob(od + "filterd/img_*.nii.gz"):
             save_filterd(od + "img/", od + "filterd/", CODE_STATE[st])
@@ -520,6 +564,7 @@ def cmd_register(a):
         elif n_img != len(cmp_f):
             print(f"state {st}: {n_img}/{len(cmp_f)} slices done (subset run); filterd/ and stack not made")
 
+    # ---- channels: apply the state-3 transform to imgR/imgG/imgB, then build the RGB slices and the RGB stack
     if a.channels:
         od = f"{out}3/"
         jobs = []
@@ -544,6 +589,9 @@ def cmd_register(a):
 
 # ----------------------------------------------------------------------------------------------- compare
 def cmd_compare(a):
+    """compare: compare each registered image of one state with the published image of the same name (maximum
+    absolute difference, % of pixels that differ by > 0.01, identical or not). Writes
+    compare_with_published_<time>.csv in the state folder and prints the files that are not identical."""
     import numpy as np, nibabel as nib
     root = check_root(a.root)
     rerun = sorted(glob.glob(f"{root}{a.mid}/out/{a.cmp}/{a.state}/img/*.nii.gz"))
@@ -574,6 +622,7 @@ def cmd_compare(a):
 
 
 def main():
+    """Parse the command line and run the chosen command (prepare, update, register or compare)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("prepare", "update", "register", "compare"):

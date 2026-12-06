@@ -24,7 +24,23 @@ All measures are computed in 3D on the 0.1 mm BMCR grid:
 Per region: the maps are restricted to the region for Dice; distances go from voxels inside the
 region to the nearest voxel ANYWHERE in the other map (so region borders do not create distance).
 
+Inputs (paths in the constants below)
+  GENE_ROOT/<GENE>_1Y_<marmoset number>-<compartment>/bmcr_map.nii.gz   one folder per gene map
+  BRAIN_MASK   brain mask on the BMCR grid
+  ATLAS        STPT atlas labels on the BMCR grid (grouped into the coarse regions of COARSE)
+Outputs (in --out, default ../outputs/)
+  duplicate_gene_pairs.csv       the genes with two maps and their two marmosets
+  maps_used.csv                  every map of the marmosets involved: voxels with p >= 0.5, empty or not
+  all_comparisons.csv            one row per comparison and region; kind = same_gene, null_diff_gene or lr_same_map
+  summary_by_pair.csv            per duplicate pair and region: value, median of its null, L/R mean, rank of the partner
+  summary_pooled_by_region.csv   median and quartiles per region and kind
+  run_info.json                  thresholds, regions, paths, run time
+The other scripts of this folder read these tables. Order: this script, volume_matched_metrics.py,
+lr_quality_filter.py, then make_figures.py, make_coronal_figures.py, qc_flag_summary.py and qc_mip_pairs.py.
+
 Run:  ~/projects_mnt/.venv/bin/python duplicate_gene_consistency.py  [--out DIR] [--workers N]
+  --out      output folder
+  --workers  number of processes (default 12)
 """
 import argparse, json, multiprocessing as mp, os, re, time
 from collections import defaultdict
@@ -43,8 +59,8 @@ ATLAS = ('/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DEFAULT = os.path.join(os.path.dirname(HERE), 'outputs')
 
-VOX_MM = 0.1
-THRESHOLDS = (0.3, 0.5, 0.7)
+VOX_MM = 0.1          # voxel size of the BMCR grid (mm, isotropic)
+THRESHOLDS = (0.3, 0.5, 0.7)   # probability thresholds of the binarised Dice and of the distances
 MIN_VOX = 20          # region counts as "expressed" in a map with >= 20 voxels (0.02 mm^3) at p >= 0.5
 
 # STPT labels (0STPT_population_average-atlas_segmentation.txt), L/R merged into coarse regions
@@ -65,11 +81,14 @@ REGION_NAMES = list(COARSE) + [UNLABELLED]
 
 
 # ----------------------------------------------------------------------------- data
+# name of a map folder: <GENE>_1Y_<marmoset number>-<compartment>; gene_of -> gene, mid_of -> marmoset number (string)
 def gene_of(folder):  return folder.split('_1Y_')[0]
 def mid_of(folder):   return re.search(r'_1Y_(\d+)-', folder).group(1)
 
 
 def list_maps():
+    """Map folders in GENE_ROOT -> (by_mid: {marmoset number: folders}, dups: {gene: folders} of the genes that have
+    more than one map)."""
     folders = sorted(f for f in os.listdir(GENE_ROOT) if '_1Y_' in f)
     by_mid = defaultdict(list)
     for f in folders:
@@ -92,7 +111,10 @@ def load_map(folder):
 
 
 class Domain:
-    """Brain domain D = brain mask | atlas>0; maps are stored as uint8 vectors over D."""
+    """Brain domain D = brain mask | atlas>0; maps are stored as uint8 vectors over D.
+    shape   shape of the BMCR volume;  vol  boolean volume of D;  idx  flat indices of the voxels of D
+    coords  (n, 3) position of each voxel of D in mm (voxel index * VOX_MM)
+    region  index into REGION_NAMES for each voxel of D;  atlas  the label volume"""
     def __init__(self):
         mask = np.asarray(nib.load(BRAIN_MASK).dataobj) > 0
         atlas = np.asarray(nib.load(ATLAS).dataobj).astype(np.int16)
@@ -107,6 +129,7 @@ class Domain:
         self.atlas = atlas
 
     def vec(self, vol):
+        """Values of a 3D volume at the voxels of D (1D array, same order as idx)."""
         return vol.ravel()[self.idx]
 
 
@@ -177,13 +200,16 @@ def _dist_one_sided(ca, cb, tree_a, tree_b):
 
 
 # ----------------------------------------------------------------------------- workers
-_G = {}
+_G = {}   # data shared with the worker processes: domain (Domain) and vec ({map folder: uint8 vector})
 
 def _init(cache):
+    """Initializer of the worker processes: store the shared data in _G."""
     _G.update(cache)
 
 
 def _job(args):
+    """One between-animal comparison, args = (kind, map folder a, map folder b) -> the rows of pair_metrics with the
+    kind, map, gene and marmoset columns added."""
     kind, fa, fb = args
     D = _G['domain']
     rows = pair_metrics(_G['vec'][fa], _G['vec'][fb], D.coords, D.region)
@@ -205,6 +231,7 @@ def _lr_job(folder):
     for r, labels in enumerate(COARSE.values()):
         reg_vol[np.isin(D.atlas, labels)] = r
     rows = pair_metrics(vol.ravel()[sel], vol[::-1].ravel()[sel], coords, reg_vol.ravel()[sel])
+    # summed signal in each half along axis 0 (signal_frac_half0 = share of the first half)
     side = vol[: D.shape[0] // 2].astype(np.int64).sum(), vol[D.shape[0] // 2:].astype(np.int64).sum()
     for r in rows:
         r.update(kind='lr_same_map', map_a=folder, map_b=folder + ' (mirrored)', gene_a=gene_of(folder),
@@ -215,6 +242,7 @@ def _lr_job(folder):
 
 # ----------------------------------------------------------------------------- main
 def main():
+    """Run all comparisons and write the tables and run_info.json to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=OUT_DEFAULT)
     ap.add_argument('--workers', type=int, default=12)
@@ -222,6 +250,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
 
+    # duplicate pairs
     by_mid, dups = list_maps()
     pairs = pd.DataFrame([dict(gene=g, map_a=fs[0], map_b=fs[1], mid_a=mid_of(fs[0]), mid_b=mid_of(fs[1]))
                           for g, fs in sorted(dups.items())])
@@ -229,6 +258,7 @@ def main():
     pairs.to_csv(os.path.join(args.out, 'duplicate_gene_pairs.csv'), index=False)
     print(pairs.to_string(index=False))
 
+    # load every map of the marmosets involved (the null uses all of them); empty maps are left out
     D = Domain()
     mids = sorted(set(pairs.mid_a) | set(pairs.mid_b))
     vec, info = {}, []
@@ -247,6 +277,8 @@ def main():
     print(f'loaded {len(vec)} maps ({info.is_empty.sum()} empty, excluded: {list(info['map'][info.is_empty])}) '
           f'in {time.time()-t0:.0f}s')
 
+    # comparisons: same gene in two marmosets; null = every pair of different genes from the same two marmosets;
+    # L/R = each duplicate map against its own mirror image
     jobs = []
     for _, p in pairs.iterrows():
         jobs.append(('same_gene', p.map_a, p.map_b))
@@ -257,6 +289,7 @@ def main():
     lr_jobs = [f for f in pd.concat([pairs.map_a, pairs.map_b])]
     print(f'{len(jobs)} between-animal comparisons, {len(lr_jobs)} L/R comparisons')
 
+    # run in parallel; the workers get the domain and the maps through _init
     rows = []
     with ProcessPoolExecutor(args.workers, mp_context=mp.get_context('fork'), initializer=_init, initargs=(dict(domain=D, vec=vec),)) as ex:
         for i, rr in enumerate(ex.map(_job, jobs, chunksize=4)):

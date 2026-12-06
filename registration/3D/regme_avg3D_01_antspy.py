@@ -1,4 +1,19 @@
-"""Register a 3D backlit stack to the template with ANTs and save the transform and the warped stack."""
+"""Register the 3D backlit stack of a marmoset to the template with ANTs.
+
+`align_bl_2_bmcabl` in `ISH_3D_recon_adult-3D.ipynb` submits `call_regme_avg3D_01_antspy.sh`, which runs this script.
+
+Command line:
+    python regme_avg3D_01_antspy.py --MOVE_N <stack.nii.gz> --REF_N <reference.nii> --OUT <out.nii.gz> --POSTTRAFO <prefix>
+
+    --MOVE_N      backlit stack (moving image)
+    --REF_N       template volume (registration target)
+    --OUT         warped backlit stack to write
+    --POSTTRAFO   prefix of the transform files to write; the composite transform is `<prefix>Composite.h5`
+
+Both volumes are read with a voxel spacing of 1 and scaled to the range 0 to 1 (`iMath Normalize`). The registration
+runs with `myreg` of `registration/myregfun3.py` (transform type `ish_3d_apply3D`). The warped stack is resampled with
+linear interpolation; voxels that fall outside the moving stack get the value 1.
+"""
 import ants
 import os
 import sys
@@ -8,11 +23,13 @@ import argparse
 
 
 sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+# `ants.registration` is replaced by `myreg` of registration/myregfun3.py.
 from myregfun3 import myreg
 ants.registration = myreg
 
 
 def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
+    """Register MOVE_N to REF_N, write the transform with the prefix POSTTRAFO and the warped stack to OUT."""
 
     MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 1)), 'Normalize')
     REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
@@ -36,6 +53,7 @@ def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
 
 
 def main():
+    """Read the command-line arguments and call `run_reg`."""
 
     parser = argparse.ArgumentParser(description='align bl to bmca template')
     parser.add_argument('--MOVE_N', action='store', dest='MOVE_N')

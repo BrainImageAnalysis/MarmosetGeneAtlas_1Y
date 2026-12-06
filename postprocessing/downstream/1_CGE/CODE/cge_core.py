@@ -11,6 +11,25 @@ Model fitted:
     CGE(d) = A * exp(-d / lambda) + f0          (multiplicative amplitude A, offset f0)
 
 i.e. scipy `A*np.exp(-n*x)+f` with lambda = 1/n.
+
+Conventions shared by the functions:
+  * gene x parcel matrix `G`: rows = genes, columns = parcels; values = summed ISH signal of the parcel.
+    `vol` = voxel count of each parcel, so G / vol = mean signal per voxel. cge_matrix works on the transposed
+    table (parcels x genes).
+  * CGE matrix `C`: parcels x parcels, symmetric. C[p, q] = Pearson correlation between the profiles of parcels p and q
+    across genes (or across PCA features, see cge_matrix); corr='spearman' ranks the values first.
+  * distances: Euclidean distance between parcel centroids, in the unit of the coordinates that are passed. The callers
+    pass world coordinates in mm (centroid in voxel indices x the 3x3 part of the atlas affine; 0.1 mm voxels), so d and
+    the length parameters (lambda, sigma) are in mm.
+  * pairs: every parcel pair once (lower triangle, no diagonal), as 1D arrays d and c with the parcel indices (I, J).
+  * fits: least squares over pairs; `w` = weight of each pair (None = all 1; the bootstraps pass multiplicities).
+    fit_model returns a dict with a (= A), theta (= lambda for the exponential forms), b (= f0), sse, n, k and f (the
+    fitted curve as a function of d).
+  * parcellations: integer label volumes, 0 = background (or dropped region), parcels 1..K. k-means works on voxel
+    indices (N x 3).
+
+Imported as `cg` by CGE_vs_distance.ipynb, CGE_connectivity_sensitivity.ipynb, make_anat_parcellations (.py / .ipynb),
+lau_replication_voxels (.py / .ipynb), make_figures.py, make_figures_print_layout.py and make_model_figures.py.
 """
 import numpy as np
 from scipy.optimize import minimize_scalar, least_squares
@@ -157,11 +176,15 @@ def cge_matrix(G, vol, norm='parcel_z', pca_var=0.95, pca_k=None, corr='pearson'
 
 
 def centroid_distances(com_world):
+    """Euclidean distance between every two parcel centroids. com_world: (parcels, 3) coordinates (the callers pass
+    mm). Returns a (parcels, parcels) matrix in the same unit."""
     return np.linalg.norm(com_world[:, None, :] - com_world[None, :, :], axis=2)
 
 
 def pairs(C, D, which='all', dmin=None, dmax=None):
-    """lower-triangle pairs. which='positive' keeps only the pairs with CGE > 0."""
+    """lower-triangle pairs. which='positive' keeps only the pairs with CGE > 0.
+    C, D: (parcels, parcels) CGE and distance matrices; dmin / dmax keep the pairs with dmin <= d <= dmax.
+    Returns d, c (1D, one value per kept pair) and (I, J), the row and column parcel index of each pair."""
     il = np.tril_indices(len(D), -1)
     c, d = C[il], D[il]
     m = np.ones_like(c, bool)
@@ -184,6 +207,7 @@ def pairs(C, D, which='all', dmin=None, dmax=None):
 
 MODELS = {
     #  name      phi(d, theta)                          theta range   offset  n_par  description
+    #  (phi = None: log2, lin2 and strexp4 are fitted by their own branch of fit_model)
     'exp3':   (lambda d, t: np.exp(-d / t),             (0.05, 500),  True,   3, 'A exp(-d/lambda) + f0  (manuscript)'),
     'exp2':   (lambda d, t: np.exp(-d / t),             (0.05, 500),  False,  2, 'A exp(-d/lambda)'),
     'pow3':   (lambda d, t: d ** (-t),                  (1e-3, 8),    True,   3, 'A d^-gamma + f0'),
@@ -216,7 +240,19 @@ def _lin_solve(phi, c, w, offset):
 
 
 def fit_model(d, c, model='exp3', w=None, ngrid=60):
-    """Returns dict(params, sse, n, k, theta_at_bound, yhat_fn)."""
+    """Least-squares fit of one model of MODELS to the pairs (d, c); w = optional weight of each pair.
+    exp3, exp2, pow3, pow2, gauss3: theta is profiled on a log grid of `ngrid` values over its range, then refined
+    between the two grid points next to the best one. log2, lin2: linear least squares. strexp4: exp3 fits of d**beta
+    for 25 values of beta (0.2 to 4) give the start of a bounded least_squares fit of all four parameters.
+    Returns a dict:
+      model         the model name
+      a, b          amplitude and offset (b = 0 for the forms without offset); log2 / lin2: the curve is a*ln(d) + b / a*d + b
+      theta         lambda (exp3, exp2, strexp4), gamma (pow3, pow2) or sigma (gauss3); nan for log2 / lin2
+      beta          strexp4 only
+      sse, n, k     weighted sum of squared residuals, sum of the weights, number of parameters
+      at_bound      True if the best theta is the first or last grid value (strexp4: beta or lambda close to a bound)
+      profile       (grid of theta, sse at each grid value); profiled models only
+      f             the fitted curve as a function of d"""
     if w is None:
         w = np.ones_like(c)
     n_eff = w.sum()
@@ -252,6 +288,7 @@ def fit_model(d, c, model='exp3', w=None, ngrid=60):
     j0, j1 = max(i - 1, 0), min(i + 1, ngrid - 1)
 
     def obj(lt):
+        """SSE at theta = exp(lt), with a and b solved by linear least squares"""
         a, b, s = _lin_solve(phi_fn(d, np.exp(lt))[None, :], c, w, offset)
         return s[0]
     r = minimize_scalar(obj, bounds=(np.log(grid[j0]), np.log(grid[j1])), method='bounded',
@@ -271,6 +308,8 @@ def fit_exp3(d, c, w=None):
 
 
 def info_criteria(r):
+    """Gaussian log-likelihood, AIC, BIC and RMSE of a fit_model result (residual variance = sse / n).
+    n is the sum of the pair weights, so every pair counts as one independent observation."""
     n, k, sse = r['n'], r['k'] + 1, r['sse']          # +1 for the residual variance
     ll = -0.5 * n * (np.log(2 * np.pi * sse / n) + 1)
     return dict(logL=ll, AIC=2 * k - 2 * ll, BIC=k * np.log(n) - 2 * ll, RMSE=np.sqrt(sse / n))
@@ -310,6 +349,9 @@ def block_bootstrap_weights(block_of_parcel, I, J, rng):
 
 
 def jackknife_parcels(d, c, I, J, n_parcels, stat=lambda r: r['theta']):
+    """Leave-one-parcel-out jackknife of the exp3 fit: each parcel in turn is removed with all its pairs and the fit
+    is repeated. `stat` takes the value of interest from the fit_model result (default lambda).
+    Returns the n_parcels leave-one-out values and their jackknife standard error."""
     vals = []
     for p in range(n_parcels):
         keep = (I != p) & (J != p)
@@ -320,7 +362,8 @@ def jackknife_parcels(d, c, I, J, n_parcels, stat=lambda r: r['theta']):
 
 
 def binned(d, c, nbins=10, stat='mean'):
-    """equal-count (quantile) bins over distance, assigned by bin EDGES; x = mean distance in the bin."""
+    """equal-count (quantile) bins over distance, assigned by bin EDGES; x = mean distance in the bin.
+    Returns x, y (mean or median CGE per bin), the number of pairs per bin and the nbins + 1 edges."""
     edges = np.quantile(d, np.linspace(0, 1, nbins + 1))
     idx = np.clip(np.searchsorted(edges, d, side='right') - 1, 0, nbins - 1)
     xs = np.array([d[idx == b].mean() for b in range(nbins)])
@@ -352,6 +395,7 @@ def kmeans_parcellate(mask_coords, K, seed=0, n_init=5):
     solution. This does NOT enforce connectivity or equal component volumes.
     The caller supplies voxels from ONE anatomical region, so all assigned
     voxels remain inside that region. Use seed=0 for the reference atlas.
+    Returns the cluster index (0..K-1) of every row of mask_coords.
     """
     from sklearn.cluster import KMeans
     coords = np.asarray(mask_coords, dtype=float)

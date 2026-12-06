@@ -26,6 +26,8 @@ Y0, Y1 = 93, 318                                   # y crop used throughout the 
 
 
 def main():
+    """Write one NIfTI per row of T0_all_parcellations.csv and the table index.csv (parcels, label range and source
+    file of each parcellation) into OUT."""
     os.makedirs(OUT, exist_ok=True)
     ref = nib.load(SEGDIR + SEGFILE['stpt'])
     for k in SEGFILE:                              # all four resliced atlases share the grid, so one reference serves all

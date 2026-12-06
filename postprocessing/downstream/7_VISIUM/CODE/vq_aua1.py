@@ -52,10 +52,12 @@ def visium(patch):
 
 
 def spots_bmcr(patch, reg):
+    """BMCR voxel coordinates (bmcr_x, bmcr_y, bmcr_z) of the spots, indexed by barcode (table of 10_tobmcr_quick.py)."""
     return pd.read_csv(f'{v.OUT}/bmcr/{patch}/spots_bmcr_{reg}.csv', index_col=0)
 
 
 def _cache_file(patch, reg):
+    """Path of the cached ISH values at the spots of one patch and registration."""
     return f'{OUT_A}/ish_at_spots_{patch}_{reg}.npz'
 
 
@@ -89,6 +91,8 @@ def ish_at_spots(patch, reg, barcodes):
 
 
 def ish_informative(y):
+    """True if the ISH values y at the spots are > 0 at >= MIN_ISH_FRAC of the spots and have SD >= MIN_ISH_SD
+    (spots outside the volume, NaN, are left out)."""
     y = y[np.isfinite(y)]
     return len(y) > 0 and (y > 0).mean() >= MIN_ISH_FRAC and y.std() >= MIN_ISH_SD
 

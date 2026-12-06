@@ -1,6 +1,12 @@
 """Top panel for the main Visium figure (patch 3922): clusters, the BMCR reference section, and the registration.
 
 usage: python 17_figure_registration_overview_svg.py [--reg similarity]
+       visium_aua1_pipeline.ipynb runs it after the figures of Step 5.
+
+Inputs: outputs/visium_3922_processed.h5ad (01_visium_clusters.py), outputs/bmcr/3922_724_AuA1/spots_bmcr_<reg>.csv
+(10_tobmcr_quick.py), Transform.h5 and the two landmark files of the registration folder tobmcr_2026_<reg>,
+bmcr_backlit_ref_STD.nii.gz, spatial/tissue_hires_image.png of the patch (H&E), and the main figure SVG written by
+11_figure_visium_ish_svg.py (run that script first).
 
 Layout:
   a  Visium section on its H&E image, all clusters coloured. The seven clusters of the main figure use the same
@@ -154,6 +160,7 @@ for j, (mk, col, lab) in enumerate((('+', '#00b000', 'BMCR'), ('x', '#d000d0', '
     fig.add_artist(Line2D([xi], [ly], marker=mk, ms=4, mec=col, mew=1.0, ls='', transform=fig.transFigure))
     fig.text(xi + 1.6 * MM / W, ly, lab, fontsize=6, va='center')
 
+# save; the font name in the SVG is rewritten to Arial
 out = f'{va.FIG_A}/fig_main_registration_overview_3922_724_AuA1_{args.reg}'
 fig.savefig(out + '.svg', dpi=300); fig.savefig(out + '.png', dpi=300)
 s = open(out + '.svg').read(); s = re.sub(r"'?Liberation Sans'?", 'Arial', s); open(out + '.svg', 'w').write(s)

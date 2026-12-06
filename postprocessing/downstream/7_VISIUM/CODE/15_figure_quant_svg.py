@@ -1,6 +1,10 @@
 """Supplementary figure: gene specificity and cross-animal reproducibility of the Visium-ISH concordance (AuA1).
 
 usage: python 15_figure_quant_svg.py [--reg similarity]        (run 13 and 14 first)
+       visium_aua1_pipeline.ipynb runs it (Step 5) for both registrations.
+
+Inputs (outputs/aua1/): gene_specificity_<patch>_<reg>.csv (13_gene_specificity.py); cross_animal_figure_genes_<reg>.csv,
+cross_animal_gene_rho_<reg>.csv and cross_animal_visium_visium_<reg>.csv (14_cross_animal.py).
 
 Panels (labels only on the figure; the explanation is in the caption):
   a  Figure 5 marker genes: same-gene rho in animal 724 (3922) and animal 725 (3851).
@@ -30,6 +34,7 @@ plt.rcParams.update({
     'axes.spines.top': False, 'axes.spines.right': False, 'legend.frameon': False})
 C724, C725, CVV, INK = '#2a78d6', '#eb6834', '#6b6b6b', '#2b2b2b'
 
+# tables of 13 (S724, S725) and 14 (FG, GR, VV)
 FG = pd.read_csv(f'{va.OUT_A}/cross_animal_figure_genes_{args.reg}.csv')
 S724 = pd.read_csv(f'{va.OUT_A}/gene_specificity_3922_724_AuA1_{args.reg}.csv')
 S725 = pd.read_csv(f'{va.OUT_A}/gene_specificity_3851_725_AuA1_{args.reg}.csv')
@@ -83,6 +88,7 @@ a.set_ylabel('Spearman ρ')
 
 for a, letter in zip(ax, 'abcd'):
     a.text(-0.16, 1.06, letter, transform=a.transAxes, fontsize=8, weight='bold', va='bottom')
+# save; the font name in the SVG is rewritten to Arial
 out = f'{va.FIG_A}/fig_supp_concordance_controls_{args.reg}'
 fig.savefig(out + '.svg'); fig.savefig(out + '.png', dpi=300)
 s = open(out + '.svg').read()

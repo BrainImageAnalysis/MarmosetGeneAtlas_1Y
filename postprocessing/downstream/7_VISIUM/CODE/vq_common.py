@@ -14,6 +14,10 @@ Coordinate chain (sample 3922_724_AuA1, the patch in the paper's Visium figure):
 Verified: move.nii.gz == tissue_lowres_image.png (r=1.0); fixed.nii.gz == subject_img[:,49,:].T (r=0.94, best of 90);
 the least-squares rigid fit of the 7 landmark pairs reproduces Transform.txt (angle 11.34 deg, scale 1).
 Subject-space in-plane pixel = 44.64 um (gene_org voxel size of the ISH pipeline).
+
+Imported (as v) by the scripts 01, 10, 11, 16 and 17, by vq_bmcr.py and vq_aua1.py, and by visium_aua1_pipeline.ipynb.
+Importing it creates the folders outputs/ and figures/ next to the code folder (OUT, FIG). PROJ and PROCESSED are the
+data folders: change them to your own.
 """
 import os, json, glob
 import numpy as np
@@ -46,11 +50,13 @@ for d in (OUT, FIG):
 
 # ---------------------------------------------------------------- landmarks / transform
 def read_landmarks(path):
+    """Read a 3D Slicer markups file: {label: (x, y) position}; the third coordinate is dropped."""
     pts = json.load(open(path))['markups'][0]['controlPoints']
     return {p['label']: np.array(p['position'][:2], float) for p in pts}
 
 
 def landmark_pairs():
+    """Landmarks of REG that have the same label in both files: (labels, move positions (N,2), fixed positions (N,2))."""
     F = read_landmarks(REG + 'fixed-landmarks.mrk.json')
     M = read_landmarks(REG + 'move_1-landmarks.mrk.json')
     keys = sorted(set(F) & set(M))
@@ -74,6 +80,7 @@ def move_to_fixed(P, A=None, c=None, t=None):
 
 
 def fixed_to_move(P, A=None, c=None, t=None):
+    """Fixed physical coords (N,2) -> Slicer move_1 physical coords (the ITK transform as saved)."""
     if A is None:
         A, c, t = read_itk_affine2d()
     return (P - c) @ A.T + c + t
@@ -93,6 +100,8 @@ def fit_transform(X, Y, mode='rigid'):
 
 # ---------------------------------------------------------------- Visium
 def load_visium(raw=False):
+    """AnnData of sample 3922 (filtered count matrix of VIS) with the spot table joined to .obs: in_tissue, array_row,
+    array_col, pxl_row, pxl_col (full-resolution pixels); .obsm['spatial'] = (pxl_col, pxl_row). `raw` is not used."""
     import scanpy as sc
     ad = sc.read_10x_h5(VIS + 'filtered_feature_bc_matrix.h5')
     ad.var_names_make_unique()
@@ -104,6 +113,7 @@ def load_visium(raw=False):
 
 
 def scalefactors():
+    """Space Ranger scale factors of sample 3922 (spatial/scalefactors_json.json)."""
     return json.load(open(VIS + 'spatial/scalefactors_json.json'))
 
 
@@ -124,6 +134,7 @@ def um_per_fullres_px(pxl_row, pxl_col):
 
 
 def visium_lowres_um():
+    """Micrometres per pixel of the Visium lowres image of sample 3922."""
     sf = scalefactors()
     pos = load_visium().obs
     return um_per_fullres_px(pos.pxl_row, pos.pxl_col) / sf['tissue_lowres_scalef']
@@ -131,14 +142,18 @@ def visium_lowres_um():
 
 # ---------------------------------------------------------------- ISH
 def gene_dirs():
+    """Folders of the 1-year-old ISH stacks in GENE_ROOT (<GENE>_1Y_<tag>, e.g. CAMK2A_1Y_466-5), sorted."""
     return sorted(glob.glob(f'{GENE_ROOT}/*_1Y_*'))
 
 
 def gene_symbol(d):
+    """Gene symbol of an ISH stack folder: the part of its name before '_1Y_'."""
     return os.path.basename(d.rstrip('/')).split('_1Y_')[0]
 
 
 def mid_of(d):
+    """Marmoset id of an ISH stack folder: '<GENE>_1Y_466-5' -> 'R08_0466'. A tag whose first part does not have three
+    characters is returned as it is."""
     tag = os.path.basename(d.rstrip('/')).split('_1Y_')[1]        # e.g. 466-5
     return 'R08_0' + tag.split('-')[0] if len(tag.split('-')[0]) == 3 else tag
 
@@ -153,6 +168,7 @@ def load_subject_slice(gene_dir, kind='map', idx=FIXED_SECTION_IDX):
 
 
 def sample_bilinear(img, ij):
+    """Bilinear values of the 2D array img at the points ij (N,2) = (row, column); NaN outside the image."""
     from scipy.ndimage import map_coordinates
     return map_coordinates(img, [ij[:, 0], ij[:, 1]], order=1, mode='constant', cval=np.nan)
 
@@ -190,5 +206,6 @@ def spot_smoother(pxl_row, pxl_col, sigma_um=SPOT_PITCH_UM):
 
 
 def rigid_about(P, centre, theta_deg, shift):
+    """Rotate the points P (N,2) by theta_deg about `centre`, then add `shift`."""
     th = np.radians(theta_deg); R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
     return (P - centre) @ R.T + centre + shift

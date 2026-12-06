@@ -8,6 +8,8 @@ bmcr_map without vs with the manual corrections. Helpers come from make_manualco
 - Change labels: preprocessed_slice_comparison/slice_changes_forsubmission.csv; only "replaced" and "rotated, mirrored".
 - ISH sections are shown with their unaltered RGB values (no contrast stretch); maps greyscale 0-1.
 - Output (refuses to overwrite): .../compare_manualcorrs/figures/manualcorrs_<gene>_selected.{pdf,svg,png,_rows.csv}
+- --slices: comma-separated slice numbers (0-based positions in the sorted list of the img_ files of the compartment).
+- Reads the same rerun folders, template and INR warp as make_manualcorrs_figure.py (without the bmcr_img volumes).
 """
 import argparse, csv, os, sys
 import numpy as np, nibabel as nib
@@ -15,10 +17,11 @@ import matplotlib.pyplot as plt
 import make_manualcorrs_figure as M   # sets matplotlib backend, fonts (6-8 pt), line widths
 
 SHEET = os.path.join(M.HERE, "..", "preprocessed_slice_comparison", "slice_changes_forsubmission.csv")
-KEEP = ("replaced", "rotated, mirrored")
+KEEP = ("replaced", "rotated, mirrored")   # change labels that are shown, in the order of the figure rows
 
 
 def main():
+    """Make the figure of the selected sections of one gene and its table of rows."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--cmp", required=True); ap.add_argument("--gene", required=True); ap.add_argument("--slices", required=True)
     a = ap.parse_args()
@@ -26,6 +29,7 @@ def main():
     out = M.ROOTS["no"] + "compare_manualcorrs/figures/"; os.makedirs(out, exist_ok=True)
     stem = out + f"manualcorrs_{a.gene}_selected"
 
+    # check each requested slice against the sheet and against the two inputs
     sheet = {int(r["slice"]): r for r in csv.DictReader(open(SHEET))
              if r["marmoset id"] == "R08_0678" and r["gene folder"] == a.cmp}
     files = sorted(f for f in os.listdir(M.ROOTS["with"] + a.cmp) if f.startswith("img_"))
@@ -43,12 +47,14 @@ def main():
         rows.append(dict(slice=z, file=f, change=r["change"]))
     rows.sort(key=lambda r: (KEEP.index(r["change"]), r["slice"]))
 
+    # BMCR coronal plane (template y) that matches each section
     y2z = M.slice_to_plane(len(files))
     zmin, zmax = np.nanmin(y2z), np.nanmax(y2z)
     for r in rows:
         r["bmcr_y"] = M.Y0 + int(np.nanargmin(np.abs(y2z - r["slice"])))
         r["outside_bmcr_range"] = not (zmin - 0.5 <= r["slice"] <= zmax + 0.5)
 
+    # BMCR expression maps of both reruns (0..1) and one coronal crop for all map panels (template tissue + 4 voxels)
     vol = {}
     for k in M.ROOTS:
         m = np.asanyarray(nib.load(f"{M.ROOTS[k]}out_seg/{a.cmp}/3D/img3D_BMCR.nii.gz").dataobj).astype(np.float32)
@@ -57,6 +63,7 @@ def main():
     xs, zs = np.where((T[:, M.Y0:M.Y1, :] < 200).any(1)); pad = 4
     bx = (max(xs.min() - pad, 0), min(xs.max() + pad, T.shape[0])); bz = (max(zs.min() - pad, 0), min(zs.max() + pad, T.shape[2]))
 
+    # layout: 2 blocks side by side, 4 panels per block; lengths in inches (mm * MM)
     MM = M.MM; nb, npan = 2, 4
     nrow = int(np.ceil(len(rows) / nb))
     W = 180 * MM; lm, rm, gap = 2 * MM, 2 * MM, 5 * MM
@@ -76,6 +83,7 @@ def main():
             xl = (x0 - gap / 2) / W
             fig.add_artist(plt.Line2D([xl, xl], [0.01, 1 - top_h / H], lw=0.5, color="0.5"))
 
+    # one row of four panels per section: original and manipulated section, bmcr_map without and with
     for i, r in enumerate(rows):
         b, rr = divmod(i, nrow)
         x0 = lm + b * (npan * pw + gap); ytop = top_h + head_h + rr * rh
@@ -101,6 +109,7 @@ def main():
             for sp in ax.spines.values():
                 sp.set_linewidth(0.5); sp.set_color("0.6")
 
+    # save the figure and the table of rows
     for ext, kw in (("pdf", {}), ("svg", {}), ("png", {"dpi": 400})):
         fig.savefig(M.new_file(f"{stem}.{ext}"), **kw)
     if M.FONT != "Arial":

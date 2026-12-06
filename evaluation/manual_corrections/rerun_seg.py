@@ -7,14 +7,16 @@ Follows, step by step, how the published maps were made. Nothing existing is eve
            (published: ISH_reg_pipeline/segs2024/<family>/<model>/<MID>[-_]<cmp>_state{2,3}/)
   average  plain mean of the 50 model outputs                                   -> prob/imgRGB_<X>
            (published: segs2024/0probabilities/<MID>/<cmp>_state3/)
-  stack    3D/img_unmasked.nii.gz  (registration/3D/ISH_3D_recon_adult-3D.ipynb cell 3)
-           3D/img.nii.gz           (2D tissue mask, segmentation/postprocessing/mask_segs_using_tissue_from_genestack cells 21/23)
+  stack    3D/img_unmasked.nii.gz  (registration/3D/ISH_3D_recon_adult-3D.ipynb, make_sagittal_stacks_seg)
+           3D/img.nii.gz           (2D tissue mask, segmentation/postprocessing/mask_segs_using_tissue_from_genestack.ipynb,
+                                    the cells that apply 01_backlit_state10.npy)
            3D/subject_map.nii.gz   (= PROCESSED/by_gene_all*/<GENE>/subject_map.nii.gz = out/stacks/<cmp>_state3_map-20250128)
   bmcr     3D/zimg3D_BMCR.nii.gz            (registration/3D/map2BMCR_4segs.py, warp INR/stack; without an INR warp
                                              the backlit's ANTs composite, ants_bl3d.py, e.g. R08_0457)
            3D/zimg3D_BMCR_unmasked.nii.gz   (rescaled to max 255)
            3D/zimg3D_BMCR_beforeclean.nii.gz (template mask, < 0.15 -> 0)
-           3D/img3D_BMCR.nii.gz             (= PROCESSED/by_gene_all*/<GENE>/bmcr_map.nii.gz; mask notebook cell 7)
+           3D/img3D_BMCR.nii.gz             (= PROCESSED/by_gene_all*/<GENE>/bmcr_map.nii.gz; mask notebook, the cell
+                                             that sets values < 0.38 to 0)
   run      infer + average + stack + bmcr
   compare  every stage that exists vs the published file, plus a check of the published 0probabilities against the
            mean of the published model outputs (finds slices that were edited by hand, manual_threshold_segs.ipynb)
@@ -24,6 +26,11 @@ Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun_noslur
   <root>/<MID>/out_seg/<cmp>/models|prob|3D/    outputs for that input
   With --input published the input is the published ISH_reg_pipeline_data/<MID>/out/<cmp>/3/rgb/ and the outputs go to
   <root>/<MID>/out_seg_frompublished/<cmp>/ (used to validate this script against the published maps).
+
+Usage:  python rerun_seg.py <command> --mid <MID> --cmp <cmp> [--root <root>] [--input rerun|published]
+          infer, run:   [--families all|<family>,<family>] [--seed 0] [--device cuda] [--resume]
+          average:      [--resume]
+          bmcr, run:    [--warp INR/stack/warp_g.tar.gz] [--mid-backlit auto|<MID>]
 
 Needs torch, monai (1.3.2 tested), torchvision (0.21.0 with torch 2.6), einops (for SwinUNETR), nibabel, scikit-image.
 Paths can be changed with SHIMO_DATA, SHIMO_SEGS, SHIMO_INR, SHIMO_REPO, SHIMO_RERUN_ROOT (see the constants below).
@@ -40,9 +47,12 @@ TEMPLATE = os.environ.get("SHIMO_TEMPLATE", MNT + "skibbe_database/template/STPT
 REPO = os.environ.get("SHIMO_REPO", os.path.normpath(os.path.join(HERE, "..", "..")) + "/")
 ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")
 REF_AVG = os.environ.get("SHIMO_REF_AVG", REPO + "gene_avg_sym_2024_resliced.nii.gz")  # = /disk/charissa/ISH_reg_pipeline/ref/
+# <MID>/01_backlit_state10.npy: boolean volume on the grid of img_unmasked; its True voxels are set to 0 in img.nii.gz
 TISSUE_MASKS = DATA + "2d_reg_tissue_masks/"
+# folders that --root must not overlap
 PROTECTED = [DATA, SEGS, MNT + "PROCESSED/", MNT + "ISH_reg_pipeline_raw/", MNT + "shimogori_adult_pngs/"]
 NO_OWN_BACKLIT = ("R00_0329", "R08_0383", "R08_0384", "R08_0390")   # use R08_0451's warp and tissue mask
+# folders of the trained model files (checkpoints)
 CL = REPO + "segmentation/contrastive_learning/OUTPUTS/models/"
 RUNS = REPO + "segmentation/runs/"
 
@@ -84,10 +94,12 @@ RANDOM_FAMILIES = ("unet2d", "unet3d", "charunet")   # random ColorJitter/Gaussi
 
 # ----------------------------------------------------------------------------------------------- safety, paths
 def _real(p):
+    """Path with symbolic links resolved, ending with '/'."""
     return os.path.realpath(p).rstrip("/") + "/"
 
 
 def check_root(root):
+    """Exit if --root lies inside, or contains, one of the PROTECTED folders. Returns the resolved root."""
     r = _real(root)
     for p in PROTECTED:
         if os.path.exists(p) and (r.startswith(_real(p)) or _real(p).startswith(r)):
@@ -96,12 +108,16 @@ def check_root(root):
 
 
 def new_file(path):
+    """Refuse to write over an existing file."""
     if os.path.lexists(path):
         raise FileExistsError(f"refused to overwrite {path}")
     return path
 
 
 def dirs(a):
+    """(folder of the input RGB slices, output folder) for the chosen --input:
+    rerun      <root>/<MID>/out/<cmp>/3/rgb/         -> <root>/<MID>/out_seg/<cmp>/
+    published  DATA/<MID>/out/<cmp>/3/rgb/           -> <root>/<MID>/out_seg_frompublished/<cmp>/"""
     root = check_root(a.root)
     if a.input == "published":
         rgb, tag = f"{DATA}{a.mid}/out/{a.cmp}/3/rgb/", "out_seg_frompublished"
@@ -112,21 +128,25 @@ def dirs(a):
 
 
 def input_files(rgb):
+    """Sorted imgRGB_*.nii.gz files of the input folder; exits if there are none."""
     fs = sorted(glob.glob(rgb + "imgRGB_*.nii.gz"))
     if not fs:
         sys.exit(f"no input: {rgb}imgRGB_*.nii.gz (run rerun_2d.py register --states 3 --channels first)")
     return fs
 
 
-def sid(f):  # 'imgRGB_10004.nii.gz' -> '10004'
+def sid(f):
+    """Slice id of a file name: 'imgRGB_10004.nii.gz' -> '10004'."""
     return os.path.basename(f).split("_")[-1][:-7]
 
 
 def trafo_mid(mid):
+    """Marmoset whose warp is used: R08_0451 for the marmosets in NO_OWN_BACKLIT, else mid itself."""
     return "R08_0451" if mid in NO_OWN_BACKLIT else mid
 
 
 def write_run_json(od, **kw):
+    """Write RUN_<time>.json in od: time, command line, library versions and the keyword arguments."""
     import torch, numpy, nibabel
     v = dict(torch=torch.__version__, numpy=numpy.__version__, nibabel=nibabel.__version__)
     for m in ("monai", "torchvision", "skimage"):
@@ -140,15 +160,22 @@ def write_run_json(od, **kw):
 
 # ----------------------------------------------------------------------------------------------- models
 def build_model(kind):
+    """Network of one model kind, built as in the training code:
+    contrastive  2D encoder-decoder; returns (bottleneck features, sigmoid output)
+    charunet     custom 3D U-Net
+    unet2d, unet3d  MONAI UNet;  swin2d  MONAI SwinUNETR"""
     import torch.nn as nn, torch
     if kind == "contrastive":   # segmentation/contrastive_learning/INFERENCE/inference_n1.py
         def cbr(i, o):
+            """Conv 3x3 + BatchNorm + LeakyReLU."""
             return nn.Sequential(nn.Conv2d(i, o, 3, 1, padding="same", bias=True), nn.BatchNorm2d(o), nn.LeakyReLU())
 
         def cbr_t(i, o):
+            """Transposed conv 2x2 with stride 2 + BatchNorm + LeakyReLU."""
             return nn.Sequential(nn.ConvTranspose2d(i, o, 2, 2, bias=True), nn.BatchNorm2d(o), nn.LeakyReLU())
 
         class Enc(nn.Module):
+            """Encoder: two conv blocks, each followed by 2x2 max pooling, then the bottleneck block."""
             def __init__(s, f=16):
                 super().__init__()
                 s.conv_down1, s.maxpool1 = cbr(3, f), nn.MaxPool2d(2, 2)
@@ -159,6 +186,7 @@ def build_model(kind):
                 return s.bottleneck(s.maxpool2(s.conv_down2(s.maxpool1(s.conv_down1(x)))))
 
         class Dec(nn.Module):
+            """Decoder: two upsampling stages (no skip connections), a 1x1 conv and a sigmoid."""
             def __init__(s, f=16):
                 super().__init__()
                 s.convT2, s.conv_up2 = cbr_t(f * 4, f * 2), cbr(f * 2, f * 2)
@@ -169,6 +197,7 @@ def build_model(kind):
                 return torch.sigmoid(s.final_layer(s.conv_up1(s.convT1(s.conv_up2(s.convT2(b))))))
 
         class SegModel(nn.Module):
+            """Encoder + decoder; forward returns (bottleneck features, segmentation probability)."""
             def __init__(s):
                 super().__init__()
                 s.encoder, s.decoder = Enc(), Dec()
@@ -177,14 +206,18 @@ def build_model(kind):
                 b = s.encoder(x)
                 return b, s.decoder(b)
         return SegModel()
-    if kind == "charunet":     # segmentation/flexunet2_akacharunet_inference_dict.ipynb cells 22-23
+    if kind == "charunet":     # segmentation/flexunet2_akacharunet_inference_dict.ipynb (convbnrelu_im_333, convbnrelu_im_133, charUNet)
         def c333(i, o):
+            """Conv3d 3x3x3 without padding along z + BatchNorm + ReLU."""
             return nn.Sequential(nn.Conv3d(i, o, (3, 3, 3), (1, 1, 1), padding=(0, 1, 1)), nn.BatchNorm3d(o), nn.ReLU(inplace=True))
 
         def c133(i, o):
+            """Conv3d 1x3x3 + BatchNorm + ReLU."""
             return nn.Sequential(nn.Conv3d(i, o, (1, 3, 3), (1, 1, 1), padding="same"), nn.BatchNorm3d(o), nn.ReLU(inplace=True))
 
         class charUNet(nn.Module):
+            """3D U-Net with skip connections. The first block is 3x3x3 without padding along z (3 slices -> 1), all other
+            blocks are 1x3x3. Input (N, i, 3, H, W), output (N, o, 1, H, W)."""
             def __init__(s, i=3, o=3, f=16):
                 super().__init__()
                 s.maxpool = nn.MaxPool3d(kernel_size=(1, 2, 2), stride=2)
@@ -218,6 +251,8 @@ def build_model(kind):
 
 
 def load_models(family, device):
+    """Load the five checkpoints of a family -> {model id: (model on device, checkpoint path)}.
+    Exits unless exactly one file matches each model id."""
     import torch
     kind, d, pat, ids, _ = FAMILIES[family]
     models = {}
@@ -271,6 +306,8 @@ def histogram_matching(st, ministack_size=7):
 
 
 def augm():
+    """Random augmentation applied at inference to unet2d, unet3d and charunet: ColorJitter (p = 0.8), then
+    GaussianBlur."""
     import torchvision.transforms as T
     return T.Compose([T.RandomApply([T.ColorJitter(brightness=0.2, contrast=0.3, saturation=0.2, hue=0.1)], p=0.8),
                       T.GaussianBlur(kernel_size=3)])
@@ -303,12 +340,15 @@ def ministacks(kind, st):
 
 
 def seed_for(seed, family, mid, cmp):
+    """Seed (below 2**31) derived from --seed and from the family, marmoset and compartment names."""
     import zlib
     return (seed * 1000003 + zlib.crc32(f"{family}|{mid}|{cmp}".encode())) % (2 ** 31)
 
 
 # ----------------------------------------------------------------------------------------------- infer
 def cmd_infer(a):
+    """infer: run the five models of each chosen family on every RGB slice. Writes one image per model and slice
+    (float32, values 0..1) to models/<family>/<model>/img_<X>.nii.gz and a RUN_<time>.json per family."""
     import numpy as np, nibabel as nib, torch
     from numpy.lib import recfunctions as rfn
     from monai.inferers import sliding_window_inference
@@ -348,12 +388,14 @@ def cmd_infer(a):
                 if not need:
                     continue
                 nibo = nib.load(f)
+                # input of the models: the RGB slice itself, or its ministack (see ministacks)
                 if kind in ("contrastive", "swin2d"):
                     im = tt(rfn.structured_to_unstructured(np.asanyarray(nibo.dataobj)))[None].to(dev)
                 elif kind == "charunet":
                     im = stack_in[0 if t == 0 else t - 1][None].to(dev)   # ministack t-1 (= slices t-1, t, t+1), as in the published run
                 else:
                     im = stack_in[t][None].to(dev)
+                # output of each model -> probability image (H, W) of this slice
                 for m in need:
                     model = models[m][0]
                     if kind == "contrastive":   # whole image, no sliding window; output is 4 px smaller when H, W are not multiples of 4
@@ -389,6 +431,8 @@ def pad_to(a, shape):
 
 
 def cmd_average(a):
+    """average: mean of the 50 model outputs of each slice (smaller contrastive outputs are zero-padded, see pad_to)
+    -> prob/imgRGB_<X>.nii.gz (float32)."""
     import numpy as np, nibabel as nib
     rgb, out = dirs(a)
     fs = input_files(rgb)
@@ -422,6 +466,8 @@ def save_uint8_like(arr, path, affine, header=None):
 
 
 def cmd_stack(a):
+    """stack: build the subject-space volumes from prob/ and write them to 3D/: img_unmasked.nii.gz, img.nii.gz
+    (tissue-masked; only if a 2D tissue mask with the shape of the stack exists) and subject_map.nii.gz."""
     import numpy as np, nibabel as nib
     rgb, out = dirs(a)
     fs = sorted(glob.glob(f"{out}prob/imgRGB_*.nii.gz"))
@@ -430,7 +476,8 @@ def cmd_stack(a):
     od = f"{out}3D/"; os.makedirs(od, exist_ok=True)
     P = [nib.load(f).get_fdata(dtype=np.float32) for f in fs]
     n, zm = len(P), 20
-    # 1. img_unmasked: ISH_3D_recon_adult-3D.ipynb cell 3 (reversed order, rot90 k=3, 20 copied slices each end)
+    # 1. img_unmasked: ISH_3D_recon_adult-3D.ipynb, make_sagittal_stacks_seg (reversed order, rot90 k=3, 20 copied
+    # slices each end). Shape (W, n + 40, H), axis 1 = section axis; uint8 with scl_slope 1/255 (reads as 0..1).
     v = np.zeros([P[0].shape[1], n + 2 * zm, P[0].shape[0]], dtype=np.uint8)
     for fi, t in enumerate(P):
         t = np.clip(t, 0, 1)
@@ -441,7 +488,7 @@ def cmd_stack(a):
     ni = nib.Nifti1Image(v, affine=mat)
     ni.header["cal_min"], ni.header["cal_max"], ni.header["scl_slope"], ni.header["scl_inter"] = 0, 1, 1 / 255.0, 0
     nib.save(ni, new_file(od + "img_unmasked.nii.gz"))
-    # 2. img: 2D tissue mask (mask_segs_using_tissue_from_genestack.ipynb cells 21/23)
+    # 2. img: 2D tissue mask (mask_segs_using_tissue_from_genestack.ipynb, the cells that apply 01_backlit_state10.npy)
     # R08_0451's mask only for the marmosets that use R08_0451's backlit; a marmoset with its own backlit but no mask
     # (R08_0457) gets no img.nii.gz rather than another animal's mask. img.nii.gz is not used by bmcr.
     mk_mid = a.mid if os.path.exists(f"{TISSUE_MASKS}{a.mid}/01_backlit_state10.npy") else (
@@ -466,6 +513,9 @@ def cmd_stack(a):
 
 # ----------------------------------------------------------------------------------------------- bmcr
 def cmd_bmcr(a):
+    """bmcr: map the probability slices to the BMCR template with the INR warp (or, without one, with the ANTs
+    composite of the backlit) and write to 3D/: zimg3D_BMCR.nii.gz, zimg3D_BMCR_unmasked.nii.gz,
+    zimg3D_BMCR_beforeclean.nii.gz and img3D_BMCR.nii.gz (the BMCR expression map)."""
     import numpy as np, nibabel as nib, torch
     from skimage.morphology import binary_dilation
     rgb, out = dirs(a)
@@ -491,6 +541,7 @@ def cmd_bmcr(a):
                 v = torch.zeros([t.shape[1], len(fs), t.shape[0]])
             v[:, i, :] = t.rot90(-1)
         w = torch.nn.functional.grid_sample(v[None, None], warp, mode="bilinear", padding_mode="border", align_corners=True)[0, 0]
+        # the warp covers the template y slices 93..317; the rest of the template grid stays 0
         pad = torch.zeros(SH); pad[:, 93:318, :] = w
         z = (255 * pad).numpy().astype(np.uint8)
     ni = nib.Nifti1Image(z, affine=AFF); ni.header["cal_min"], ni.header["cal_max"] = 100, 255
@@ -506,7 +557,7 @@ def cmd_bmcr(a):
     ref2 = binary_dilation(np.asanyarray(nib.load(REF_AVG).dataobj) < 200)
     b = u.astype(np.float64); b[~ref2] = 0; b[b < 0.15 * 255] = 0; b = np.round(b / b.max() * 255).astype(np.uint8)
     save_u8_slope(b, od + "zimg3D_BMCR_beforeclean.nii.gz")
-    # 4. clean (mask notebook cell 7) on the 0..1 values: mask again, < 0.38 -> 0, / max
+    # 4. clean (mask notebook, the cell that sets values < 0.38 to 0) on the 0..1 values: mask again, < 0.38 -> 0, / max
     bc = nib.load(od + "zimg3D_BMCR_beforeclean.nii.gz")
     x = np.copy(np.asanyarray(bc.dataobj)).astype(np.float64); x[~ref2] = 0; x[x < 0.38] = 0; x = x / x.max()
     nib.save(nib.Nifti1Image(x, bc.affine, bc.header), new_file(od + "img3D_BMCR.nii.gz"))
@@ -514,12 +565,14 @@ def cmd_bmcr(a):
 
 
 def cmd_run(a):
+    """run: infer, average, stack and bmcr, in this order."""
     a.resume = getattr(a, "resume", False)
     cmd_infer(a); cmd_average(a); cmd_stack(a); cmd_bmcr(a)
 
 
 # ----------------------------------------------------------------------------------------------- compare
 def _load(p):
+    """Image as a float64 array; of an RGB image the first channel."""
     import numpy as np, nibabel as nib
     from numpy.lib import recfunctions as rfn
     x = np.asanyarray(nib.load(p).dataobj)
@@ -529,6 +582,8 @@ def _load(p):
 
 
 def _diff(rerun, pub, y=None):
+    """Compare the rerun file with the published file pub (or with the array y): maximum and mean absolute
+    difference and % of voxels that differ by > 0.01. Returns a note instead if pub is missing or the shapes differ."""
     import numpy as np
     if y is None:
         if not os.path.exists(pub):
@@ -542,6 +597,8 @@ def _diff(rerun, pub, y=None):
 
 
 def cmd_compare(a):
+    """compare: compare every stage that exists (model outputs, prob, 3D volumes) with the published files. Writes
+    compare_with_published_<time>.csv in the output folder and prints a summary per family and stage."""
     import numpy as np, nibabel as nib
     rgb, out = dirs(a)
     rows = []
@@ -554,6 +611,7 @@ def cmd_compare(a):
                  if os.path.isdir(d)]
             pubdir[(fam, m)] = g[0] if g else None
     pp = f"{SEGS}0probabilities/{a.mid}/{a.cmp}_state3/"
+    # per slice: the model outputs and the mean (prob)
     slices = sorted({sid(f) for f in glob.glob(f"{out}models/*/*/img_*.nii.gz")} |
                     {sid(f) for f in glob.glob(f"{out}prob/imgRGB_*.nii.gz")})
     edits = {}
@@ -577,7 +635,7 @@ def cmd_compare(a):
                 r = dict(stage="prob", file=os.path.basename(rerun)); r.update(_diff(rerun, "", ref))
                 r["published_prob_minus_published_model_mean"] = edits.get(x, "n/a")
                 rows.append(r)
-    # 3D
+    # 3D volumes
     pub3 = f"{DATA}{a.mid}/out_seg/{a.cmp}/3D/"
     sm = glob.glob(f"{DATA}{a.mid}/out/stacks/{a.cmp}_state3_map-2025*.nii.gz")
     for n in ("img_unmasked.nii.gz", "img.nii.gz", "zimg3D_BMCR.nii.gz", "zimg3D_BMCR_unmasked.nii.gz",
@@ -629,6 +687,7 @@ def _retrying_nib_load():
 
 
 def main():
+    """Parse the command line and run the chosen command."""
     _retrying_nib_load()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)

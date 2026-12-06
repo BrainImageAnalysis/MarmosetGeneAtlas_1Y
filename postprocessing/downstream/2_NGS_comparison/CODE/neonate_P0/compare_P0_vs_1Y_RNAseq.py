@@ -11,7 +11,14 @@ Gene sets: (1) the 221 ISH genes from the main analysis; (2) sensitivity: all ge
 regional mean >= 1 in at least one region in both ages (unique gene names only).
 Gene-panel bootstrap (B=2000) resamples genes; it is conditional on these samples,
 not a biological-replicate CI.
-Output: analysis_2026-11-18_ngs_crym_tracer/runs/P0_vs_1Y_RNAseq (refuses to overwrite).
+Inputs: DATA/170407_CM_P0_samples.csv (written by convert_P0_workbook.py), DATA/170407_CM_1Y_2026.csv,
+and the gene list tables/gene_manifest.csv of the NGS-vs-ISH run named in MANIFEST.
+Output: analysis_2026-11-18_ngs_crym_tracer/runs/P0_vs_1Y_RNAseq (refuses to overwrite), with
+  tables/P0_vs_1Y_summary.csv and tables/per_gene_P0_vs_1Y_<gene set>.csv,
+  data/region_corr_<age>_<gene set>.csv and data/RNAseq_<age>_10region_means_ISH221.csv,
+  figures/P0_vs_1Y_RNAseq.png and .svg, and results.json.
+The combined figure of ../NGS_vs_ISH_bestQC.ipynb reads tables/P0_vs_1Y_summary.csv.
+Run: python compare_P0_vs_1Y_RNAseq.py (no arguments).
 """
 from pathlib import Path
 import json
@@ -30,12 +37,14 @@ DOWN = NGS.parent
 BASE = DOWN / 'analysis_2026-11-18_ngs_crym_tracer'
 OUT = BASE / 'runs/P0_vs_1Y_RNAseq'
 MANIFEST = BASE / 'runs/2026-11-20_corrected_R3/ngs/tables/gene_manifest.csv'
+# age -> (CSV, sample labels); the sample columns are named <region>-<label>
 SOURCES = {'P0': (NGS / 'DATA/170407_CM_P0_samples.csv', ('s1', 's2', 's3', 's4')),
            '1Y': (NGS / 'DATA/170407_CM_1Y_2026.csv', ('8F', '9F', '10F'))}
+# the 17 sampled regions, and the ten regions after averaging the left and right cortical regions
 SAMPLED = [f'{s}{i}' for s in ('L', 'R') for i in range(1, 8)] + ['MB', 'TH', 'CEC']
 REGIONS = ['R1_L1', 'R2_L2', 'R3_L3', 'R4_L4', 'R5_L5', 'R6_L6', 'R7_L7', 'TH', 'MB', 'CEC']
 SEED, BOOT = 20261126, 2000
-IL = np.tril_indices(10, -1)
+IL = np.tril_indices(10, -1)  # the 45 distinct region pairs
 STYLE = {'font.family': 'sans-serif', 'font.sans-serif': ['Arimo', 'Arial', 'Liberation Sans', 'DejaVu Sans'],
          'font.size': 7, 'axes.titlesize': 7, 'axes.labelsize': 7, 'xtick.labelsize': 6, 'ytick.labelsize': 6,
          'legend.fontsize': 6, 'svg.fonttype': 'none', 'axes.spines.top': False, 'axes.spines.right': False,
@@ -43,6 +52,11 @@ STYLE = {'font.family': 'sans-serif', 'font.sans-serif': ['Arimo', 'Arial', 'Lib
 
 
 def regional_means(path, labels):
+    """Read one RNA-seq CSV and return the regional means, genes x 10 regions (columns REGIONS).
+
+    labels: sample labels of the columns <region>-<label>. Gene names that occur on more than one row
+    are dropped. The samples of each sampled region are averaged, then each left/right cortical pair.
+    """
     cols = [f'{r}-{l}' for r in SAMPLED for l in labels]
     df = pd.read_csv(path, usecols=['gene_short_name', *cols], low_memory=False)
     df = df[~df.gene_short_name.duplicated(keep=False)].set_index('gene_short_name')
@@ -56,14 +70,22 @@ def regional_means(path, labels):
 
 
 def norm_rows(x):
+    """Divide each gene row by its maximum over the regions."""
     return x / x.max(axis=1, keepdims=True)
 
 
 def network(x):
+    """Region x region Pearson correlation across genes (x: genes x regions)."""
     return np.corrcoef(x.T)
 
 
 def compare(a, b, rng):
+    """Compare two normalized matrices (genes x 10 regions) of the same genes.
+
+    Returns the two region x region matrices, the summary (correlation of the 45 region-pair values,
+    its 2.5-97.5 percentile range over BOOT resamples of the genes, medians of the per-gene
+    correlations, Frobenius norm of the difference), and the per-gene Pearson and Spearman correlations.
+    """
     ca, cb = network(a), network(b)
     r = float(np.corrcoef(ca[IL], cb[IL])[0, 1])
     boots = []
@@ -80,9 +102,11 @@ def compare(a, b, rng):
 
 
 def main():
+    """Compare the two ages for both gene sets and write tables, matrices, the figure and results.json."""
     OUT.mkdir(parents=True, exist_ok=False)
     for d in ('tables', 'figures', 'data'):
         (OUT / d).mkdir()
+    # Regional means per age, and the two gene sets.
     raw = {k: regional_means(*v) for k, v in SOURCES.items()}
     ish_genes = pd.read_csv(MANIFEST).gene.tolist()
     both = raw['P0'].index.intersection(raw['1Y'].index)
@@ -90,6 +114,7 @@ def main():
     sets = {'ISH_221_genes': ish_genes, 'expressed_both_ages_ge1': expressed}
     rng = np.random.default_rng(SEED)
     rows, figs = [], {}
+    # Statistics and tables per gene set.
     for name, genes in sets.items():
         a = norm_rows(raw['P0'].loc[genes].to_numpy())
         b = norm_rows(raw['1Y'].loc[genes].to_numpy())
@@ -106,6 +131,7 @@ def main():
     table.to_csv(OUT / 'tables/P0_vs_1Y_summary.csv', index=False)
     print(table.to_string())
 
+    # Figure, one row per gene set: the two matrices, the 45 region pairs, the per-gene correlations.
     with matplotlib.rc_context(STYLE):
         mm = 1 / 25.4
         fig, axes = plt.subplots(2, 4, figsize=(180 * mm, 85 * mm), gridspec_kw=dict(width_ratios=[1, 1, 1, 1]))

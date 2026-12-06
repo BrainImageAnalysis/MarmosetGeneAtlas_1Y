@@ -11,6 +11,10 @@
 
 # Adapted from monai.networks.nets.swin_unetr: `patch_size` is an argument of SwinUNETR, and the
 # network uses the feature maps of the patch embedding and the first two Swin stages only.
+#
+# The file provides the class SwinUNETR and its parts (window attention, Swin transformer block, patch
+# merging, SwinTransformer). The training script of this folder does not import it: train_loop.py builds
+# monai.networks.nets.SwinUNETR of the installed MONAI package.
 
 import itertools
 from typing import Optional, Sequence, Tuple, Type, Union

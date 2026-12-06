@@ -51,6 +51,10 @@ How it compares
 
 Nothing is written to either data folder; only the CSV report is written.
 
+compare_series and COLUMNS are also imported by registration/preprocessing/
+create_bl_gene_niftis_byslice.ipynb, which writes the report for each compartment it
+regenerates.
+
 Usage examples
   # one gene, one marmoset
   python find_edited_slices.py --marmosets R08_0383 --genes 03_gene
@@ -103,10 +107,12 @@ COLUMNS = ['marmoset', 'gene', 'series', 'file',
 
 
 def yn(b):
+    """'yes' or 'no' for a boolean."""
     return 'yes' if b else 'no'
 
 
 def load(path):
+    """Read a NIfTI file. Returns (array without axes of length 1, header, affine)."""
     img = nib.load(path)
     arr = np.asanyarray(img.dataobj)
     arr = np.squeeze(arr)
@@ -114,6 +120,8 @@ def load(path):
 
 
 def header_diffs(h1, a1, h2, a2):
+    """List what differs between two headers and affines: affine, voxel size, dtype.
+    h1, a1 belong to the edited file, h2, a2 to the raw file (the memo reads 'raw -> edited')."""
     out = []
     if not np.allclose(a1, a2, atol=1e-6, equal_nan=True):
         out.append('affine')
@@ -125,6 +133,7 @@ def header_diffs(h1, a1, h2, a2):
 
 
 def equal_mask(a, b, atol):
+    """Boolean array: True where a and b are equal within atol (exactly equal if atol is 0)."""
     if atol == 0:
         return a == b
     return np.abs(a.astype(np.float64) - b.astype(np.float64)) <= atol
@@ -220,6 +229,11 @@ def series_files(folder, series):
 
 
 def compare_series(data_dir, raw_dir, series, args, marm, gene):
+    """Compare the files <series>_<number>.nii.gz of one edited folder (data_dir) with those of the
+    raw folder (raw_dir). Returns one dict per file, with the keys of COLUMNS.
+    args holds the settings max_offset, atol, min_match, erase_std_ratio, tissue_delta, dilate_px and
+    background_max_tissue_frac (the command-line options of the same names); marm and gene fill the
+    columns marmoset and gene."""
     rows = []
     dfiles = series_files(data_dir, series)
     rfiles = series_files(raw_dir, series)
@@ -234,6 +248,7 @@ def compare_series(data_dir, raw_dir, series, args, marm, gene):
 
     # exact duplicates inside each folder, used for memo notes
     def dup_notes(files, loaded_get):
+        """{number: [names of identical files]} among files at most max_offset positions apart."""
         nums = sorted(files)
         notes = {}
         cache = {}
@@ -250,6 +265,7 @@ def compare_series(data_dir, raw_dir, series, args, marm, gene):
     data_cache = {}
 
     def get_data(num):
+        """Load an edited file once; None if it cannot be read."""
         if num not in data_cache:
             try:
                 data_cache[num] = load(os.path.join(data_dir, dfiles[num]))
@@ -353,6 +369,7 @@ def compare_series(data_dir, raw_dir, series, args, marm, gene):
 
 
 def main():
+    """Compare the chosen marmosets, gene folders and series, write the CSV report and print a summary."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--data-root', default=DEFAULT_DATA_ROOT, help='edited folder root (default: %(default)s)')
     p.add_argument('--raw-root', default=DEFAULT_RAW_ROOT, help='original folder root (default: %(default)s)')

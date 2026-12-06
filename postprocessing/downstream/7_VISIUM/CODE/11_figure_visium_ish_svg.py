@@ -4,6 +4,13 @@ usage: python 11_figure_visium_ish_svg.py --patch 3922_724_AuA1 --spots spots_bm
            --rho figure_genes_rho_similarity.csv --out aua1/fig_main_visium_ish_3922_724_AuA1_similarity
        (inputs from 10_tobmcr_quick.py; for 3922 the clusters come from 01_visium_clusters.py, for other patches
         they are recomputed with the same settings and each gene is shown with the cluster where it is most enriched)
+       --rows marker_genes_rho_<tag>.csv (patches other than 3922; written by 10_tobmcr_quick.py --markers together with
+        clusters_markers.csv): one row per cluster marker gene in place of the seven figure genes
+       visium_aua1_pipeline.ipynb runs it (Step 5) for both patches and both registrations.
+
+Inputs: outputs/bmcr/<patch>/<spots> and <rho> (10_tobmcr_quick.py), outputs/visium_3922_processed.h5ad
+(01_visium_clusters.py; patch 3922 only), spatial/tissue_hires_image.png of the patch (H&E), and bmcr_img.nii.gz and
+bmcr_map.nii.gz of each ISH stack in vq_common.GENE_ROOT.
 
 Layout: one row per gene; columns = Visium cluster (one colour) on the H&E |
 Visium expression (log-normalised, 'jet') | ISH bmcr_img crop | ISH bmcr_map crop (grayscale).
@@ -14,7 +21,8 @@ font-family is rewritten to Arial.
 All explanation lives in the caption (manuscript_text/visium_concordance_aua1.tex); the figure has labels only.
 Spots are drawn enlarged to 85 um (true diameter 55 um, pitch 100 um) on an H&E lightened by vq_aua1.HE_FADE (10 %) towards white; cluster colours = vivid tab10 (same hues as published); rows in
 ascending cluster order, for visibility; scale bars use the 100 um spot pitch.
-Outputs: figures/<out>.svg (+ .png preview)
+Outputs: figures/<out>.svg (+ .png preview); for patches other than 3922 also
+         outputs/bmcr/<patch>/clusters_figure.csv (cluster of each spot)
 """
 import argparse, re, warnings
 warnings.filterwarnings('ignore')
@@ -24,6 +32,7 @@ from scipy.spatial import ConvexHull
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 import vq_common as v, vq_bmcr as vb, vq_aua1 as va
 
+# ---------------- arguments and print style
 ap = argparse.ArgumentParser()
 ap.add_argument('--spots', default='spots_bmcr_affine2d.csv')
 ap.add_argument('--rho', default='figure_genes_rho_affine.csv')
@@ -41,6 +50,7 @@ plt.rcParams.update({
     'xtick.major.size': 2, 'ytick.major.size': 2, 'xtick.labelsize': 6, 'ytick.labelsize': 6,
     'lines.linewidth': 0.75, 'patch.linewidth': 0.5, 'image.interpolation': 'nearest'})
 
+# ---------------- rows of the figure and clusters of the spots
 P = vb.Patch(args.patch)
 ROWS = [  # (gene, reproduced cluster, published cluster, ISH stack)
     ('PRKCD', 0, 0, 'PRKCD_1Y_383-7'), ('CPLX3', 1, 1, 'CPLX3_1Y_451-7'), ('ETV1', 2, 2, 'ETV1_1Y_329-11'),
@@ -74,31 +84,40 @@ else:
     ad.obs[['clusters']].to_csv(f'{v.OUT}/bmcr/{P.name}/clusters_figure.csv')
     print('gene -> cluster:', [(g, c) for g, c, _, _ in ROWS])
 ROWS = sorted(ROWS, key=lambda r: r[2])                            # ascending cluster number, cluster 0 on top
+
+# ---------------- H&E image, spot positions and the BMCR window of the patch
 rho_col = [c for c in RHO.columns if c.startswith('rho_') and 'subject' not in c][-1]
 sf = P.scalefactors(); hs = sf['tissue_hires_scalef']
 hires = np.asarray(Image.open(P.visium + 'spatial/tissue_hires_image.png').convert('RGB')).astype(float)
 fade = va.HE_FADE if args.he_fade is None else args.he_fade
 hires = (hires * (1 - fade) + 255 * fade).astype(np.uint8)     # lightened H&E background
-xy = ad.obs[['pxl_col', 'pxl_row']].to_numpy() * hs
+xy = ad.obs[['pxl_col', 'pxl_row']].to_numpy() * hs              # spot centres in hires image pixels (x, y)
 spot_r_px = args.spot_um / 2 / P.um_per_fullres() * hs           # drawn spot radius (hires px)
 B = pd.read_csv(f'{v.OUT}/bmcr/{P.name}/{args.spots}', index_col=0).loc[ad.obs_names][['bmcr_x', 'bmcr_y', 'bmcr_z']].to_numpy()
+# B: BMCR voxel coordinates of the spots. Y: coronal slice shown. Window: x and z extent of the spots + 10 voxels (1 mm).
 Y = int(round(np.median(B[:, 1]))); m = 10
 x0, x1 = max(int(np.floor(B[:, 0].min())) - m, 0), min(int(np.ceil(B[:, 0].max())) + m, 255)
 z0, z1 = max(int(np.floor(B[:, 2].min())) - m, 0), min(int(np.ceil(B[:, 2].max())) + m, 229)
+# least-squares affine from H&E image coordinates to crop coordinates (column, row); a negative determinant means the
+# two have opposite handedness, and the ISH crops are then mirrored left-right
 _A = np.linalg.lstsq(np.c_[xy, np.ones(len(xy))], np.c_[B[:, 0] - x0, (z1 - z0) - (B[:, 2] - z0)], rcond=None)[0][:2]
 mirror = np.linalg.det(_A) < 0
 
 
 def crop(vol):
+    """Coronal slice Y of a BMCR volume, cut to x0..x1 and z0..z1 and shown as np.rot90(vol[x, Y, z]): row = z1 - z,
+    column = x - x0 (mirrored left-right if `mirror`)."""
     a = np.rot90(vol[x0:x1 + 1, Y, z0:z1 + 1])
     return np.fliplr(a) if mirror else a
 
 
 def to_disp(x, z):
+    """BMCR voxel (x, z) -> (row, column) in the array returned by crop()."""
     nz, nx = z1 - z0 + 1, x1 - x0 + 1
     return nz - 1 - (z - z0), (nx - 1 - (x - x0)) if mirror else (x - x0)
 
 
+# outline of the patch on the ISH panels: convex hull of the spots in BMCR (x, z)
 hull = ConvexHull(B[:, [0, 2]]); hv = np.r_[hull.vertices, hull.vertices[0]]
 hr, hc = to_disp(B[hv, 0], B[hv, 2])
 pad = 40
@@ -120,7 +139,7 @@ H = top + bot + n * ph + (n - 1) * rowgap
 
 
 def _widen(lo, hi, want, nmax):
-    # grow [lo, hi] (inclusive voxel range) to `want` voxels, centred, kept inside 0..nmax-1
+    """Grow [lo, hi] (inclusive voxel range) to `want` voxels, centred, kept inside 0..nmax-1."""
     extra = want - (hi - lo + 1); lo -= extra // 2; hi += extra - extra // 2
     if lo < 0: hi -= lo; lo = 0
     if hi > nmax - 1: lo -= hi - (nmax - 1); hi = nmax - 1
@@ -140,15 +159,18 @@ fig = plt.figure(figsize=(W, H))
 
 
 def ax_at(x, yrow, w=None):
+    """Axes of figure row `yrow` (0 = top) with its left edge at x (inches) and width w (default: panel width pw)."""
     y = H - top - (yrow + 1) * ph - yrow * rowgap
     return fig.add_axes([x / W, y / H, (w or pw) / W, ph / H])
 
 
+# left edges of the four columns (inches)
 xs = [left, left + pw + gap, left + 2 * pw + 2 * gap + cbw + cbgap + 5 * MM, left + 3 * pw + 3 * gap + cbw + cbgap + 5 * MM]
 # marker size: spot diameter in points for the axis scale
 pts_per_px = (pw * 72) / (xl[1] - xl[0])
 s_spot = (2 * spot_r_px * pts_per_px) ** 2
 
+# ---------------- one row per gene: cluster on H&E | Visium expression (+ colorbar) | ISH image | ISH map
 for r, (g, cl, pub, gid) in enumerate(ROWS):
     a0, a1, a2, a3 = (ax_at(xs[c], r) for c in range(4))
     cax = ax_at(xs[1] + pw + cbgap, r, cbw)
@@ -186,6 +208,7 @@ for r, (g, cl, pub, gid) in enumerate(ROWS):
 fig.text(xs[0] / W, 1 - 2 * MM / H, 'Visium', fontsize=8, weight='bold', va='top')
 fig.text(xs[2] / W, 1 - 2 * MM / H, 'ISH atlas (BMCR)', fontsize=8, weight='bold', va='top')
 
+# ---------------- save; the font name in the SVG is rewritten to Arial
 svg = f'{v.FIG}/{args.out}.svg'
 fig.savefig(svg, dpi=300); fig.savefig(f'{v.FIG}/{args.out}.png', dpi=300)
 s = open(svg).read()

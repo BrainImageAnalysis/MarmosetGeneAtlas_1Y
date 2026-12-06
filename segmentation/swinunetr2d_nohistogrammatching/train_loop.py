@@ -1,8 +1,43 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Training loop: train one model per cross-validation fold, validate with the
-Dice metric, and save the model weights, loss values and metric values.
+Training loop of the 2D SwinUNETR: train one model per cross-validation fold, validate with the Dice
+metric, and save the model weights, loss values and metric values.
+
+Called by segmentation_train.py:
+  TrainLoop(train_loaders, val_loaders, device, max_epochs=300).run_loop()
+
+Input: the training and validation dataloaders of ishloader.py, one pair per fold.
+  A sample is one section.
+  Training batch: images [4, 3, 512, 512] (RGB, values 0 to 1) and labels [4, 1, 512, 512]
+  (0 = background, 1 = signal).
+  Validation batch: one sample, [1, 3, 512, 512] and [1, 1, 512, 512].
+Model: MONAI SwinUNETR (monai.networks.nets.SwinUNETR) with 2 spatial dimensions, an image size of
+512 x 512, 3 input channels (RGB) and 1 output channel. The output is a logit; the sigmoid is
+applied inside the loss and after inference. The file swin_unetr.py of this folder is not imported.
+Training: Dice loss, Adam with learning rate 1e-3, gradient norm clipped at 2. Every 2 epochs the Dice
+is computed on the validation data and on the training data.
+
+Output: one folder per fold,
+  /home/username/shimogori/shimogori_adult/segmentation/runs/<date>_<time>_swinunetr_nohm_slurmed/
+<date> and <time> are the day and the time at which the training of the fold starts. With
+<specs> = <date>_swinunetr_2d_diceloss_epochs_<max_epochs>_fold_<fold>_slurmed the folder holds:
+  <specs>_bestmodel.pth                      weights (state dict) with the best validation Dice
+  <specs>_lastmodel.pth                      weights after the last epoch
+  <specs>_epoch_loss_values.txt              mean loss of each epoch
+  <specs>_train_loss_ls.txt                  loss of each training batch
+  <specs>_metric_ls.txt                      Dice on the validation data ("mean" reduction)
+  <specs>_metric_ls_train.txt                Dice on the training data ("mean" reduction)
+  <specs>_metric_batch_values_ch1.txt        Dice on the validation data ("mean_batch" reduction)
+  <specs>_metric_batch_values_ch1_train.txt  Dice on the training data ("mean_batch" reduction)
+  <specs>_<name>.jpg                         plot of each of these lists (plot_loss)
+  <specs>0_model.txt                         printed architecture of the model
+  val_ims/epoch<NNN>_val.png, val_ims/epoch<NNN>_train.png
+                                             image, label and prediction of one validation sample and
+                                             of one training sample
+
+Sibling packages: `unet2d/train_loop.py` builds a 2D MONAI UNet and `unet3d/train_loop.py` a 3D MONAI
+UNet on ministacks of 8 sections. The training and validation steps are the same in the three files.
 """
 import os
 import time
@@ -28,8 +63,12 @@ import matplotlib.pyplot as plt
 
 
 class TrainLoop():
+    """Train and validate one model per cross-validation fold (five folds)."""
     
     def __init__(self, train_loaders, val_loaders, device, max_epochs):
+        """train_loaders, val_loaders: lists with one DataLoader per fold (ishloader.py).
+        device: torch device of the model and the batches. max_epochs: number of epochs per fold.
+        """
         self.train_loaders = train_loaders
         self.val_loaders = val_loaders
         self.device = device
@@ -37,10 +76,17 @@ class TrainLoop():
         self.max_epochs = max_epochs
         
     def run_loop(self):
+        """Train the five folds one after the other."""
         models = [self.trainer(i) for i in range(self.nsplits)]   
     
     def trainer(self, index):
-        # define model
+        """Train the model of fold `index` and write its outputs to disk (see the module docstring).
+
+        Each epoch is one pass over the training batches. Every `val_interval` epochs the Dice is computed
+        on the validation data and on the training data, a figure of one sample of each is saved, and the
+        weights are saved when the validation Dice is the best so far. Returns the trained model.
+        """
+        # model; its output is one logit map per sample
         model = monai.networks.nets.SwinUNETR(
                 img_size=(512,512),
                 in_channels=3,
@@ -49,21 +95,28 @@ class TrainLoop():
             ).to(self.device)
     
             
+        # Dice loss on the sigmoid of the logits
         loss_function = DiceLoss(sigmoid=True)
         
         optimizer = torch.optim.Adam(model.parameters(), 1e-3)
     
+        # conversions for the Dice metric. Label: one-hot with 2 classes (0 = background, 1 = signal).
+        # Prediction: sigmoid of the logits, then 1 where the value is at least 0.51.
         post_label = AsDiscrete(to_onehot=2)
         post_pred = Compose([Activations(sigmoid=True), AsDiscrete(threshold=0.51)])
         
+        # Dice metrics of the validation data and of the training data, each with the "mean" reduction
+        # (one value) and with the "mean_batch" reduction (one value per channel)
         dice_metric = DiceMetric(include_background=False, reduction="mean", get_not_nans=False)
         dice_metric_batch = DiceMetric(include_background=False, reduction="mean_batch", get_not_nans=False)
         dice_metric_train = DiceMetric(include_background=False, reduction="mean", get_not_nans=False)
         dice_metric_batch_train = DiceMetric(include_background=False, reduction="mean_batch", get_not_nans=False)
     
+        # the Dice is computed every val_interval epochs
         val_interval = 2
         clear_interval = 3
     
+        # best validation Dice, and the lists of loss and Dice values that are written to disk at the end
         best_metric = -1
         best_metric_epoch = -1
         epoch_loss_values = list()
@@ -75,7 +128,7 @@ class TrainLoop():
         metric_batch_values_ch1 = []
         metric_batch_values_ch1_train = []
         
-        # naming
+        # names of the output folder and files; date and time are taken at the start of this fold
         today = date.today()
         today = today.strftime("%Y%m%d")
         whattime = time.strftime('%H%M')
@@ -97,16 +150,18 @@ class TrainLoop():
         for epoch in range(self.max_epochs):
             print("-" * 20)
             print(f"epoch {epoch + 1}/{self.max_epochs}")
+            # ---- training: one pass over the training batches ----
             model.train()
             epoch_loss = 0
             step = 0
             for batch_data in self.train_loaders[index]:
                 step += 1
+                # images [4, 3, 512, 512], labels [4, 1, 512, 512]
                 inputs, labels = batch_data[0].to(self.device), batch_data[1].to(self.device)  
                 optimizer.zero_grad()
-                outputs = model(inputs)  # bchwd
+                outputs = model(inputs)  # logits, same shape as the labels
     
-                # inputs to loss have to be bchw[z] 
+                # prediction and label have the shape [B, 1, H, W]
                 loss = loss_function(outputs, labels)
                 
                 loss.backward()
@@ -128,7 +183,7 @@ class TrainLoop():
                 with torch.no_grad():
                     
                     
-                    ### for validation data to test on unseen data ###
+                    # ---- Dice on the validation data ----
                     val_images = None
                     val_labels = None
                     val_outputs = None
@@ -136,11 +191,16 @@ class TrainLoop():
                         val_images, val_labels = val_data[0].to(self.device), val_data[1].to(self.device)
                         roi_size = (512,512)  
                         sw_batch_size = 1
+                        # the window has the size of one sample, so each sample is predicted in a single window
                         val_outputs = sliding_window_inference(val_images, roi_size, sw_batch_size, model, mode='constant')
     
+                        # label [1, 1, H, W] -> one-hot [2, 1, H, W], the first axis is the class axis;
+                        # logits -> binary prediction [1, 1, H, W]
                         val_labels_convert = post_label(val_labels)
                         val_outputs_convert = post_pred(val_outputs)
                         
+                        # Dice of the signal: binary prediction against class 1 of the one-hot label,
+                        # both passed as [1, 1, H, W]
                         dice_metric(y_pred=torch.unsqueeze(val_outputs_convert[0,...], dim=0), y=torch.unsqueeze(val_labels_convert[1,...], dim=0))
                         dice_metric_batch(y_pred=torch.unsqueeze(val_outputs_convert[0,...], dim=0), y=torch.unsqueeze(val_labels_convert[1,...], dim=0))
                         
@@ -157,6 +217,8 @@ class TrainLoop():
                     dice_metric_batch.reset()
     
                     
+                    # figure of the last validation sample of the loop:
+                    # first colour channel of the image, label and prediction (sigmoid of the logits)
                     plt.subplot(1,3,1)
                     plt.imshow(val_images[0,0,:,:].detach().cpu())
                     plt.title('x')
@@ -175,6 +237,7 @@ class TrainLoop():
                     else:
                         plt.savefig(odir_val_ims+'epoch'+str(epoch)+'_val.png')
                     
+                    # save the weights when the validation Dice is the best so far
                     if metric_batch[0] > best_metric:
                         best_metric = metric
                         best_metric_epoch = epoch + 1
@@ -189,7 +252,7 @@ class TrainLoop():
                     
                     
                     
-                    ### for training data to see if metric is improving as it should ###
+                    # ---- Dice on the training data: the first sample of each training batch is scored ----
                     train_images_train = None
                     train_labels_train = None
                     train_outputs_train = None
@@ -199,9 +262,12 @@ class TrainLoop():
                         sw_batch_size = 1
                         train_outputs = sliding_window_inference(train_images, roi_size, sw_batch_size, model, mode='constant')
     
+                        # label of the first sample of the batch -> one-hot [2, 1, H, W];
+                        # logits of the whole batch -> binary prediction [4, 1, H, W]
                         train_labels_convert = post_label(train_labels[0:1,...])
                         train_outputs_convert = post_pred(train_outputs)
                         
+                        # Dice of the signal for the first sample of the batch, passed as [1, 1, H, W]
                         dice_metric_train(y_pred=torch.unsqueeze(train_outputs_convert[0,...], dim=0), y=torch.unsqueeze(train_labels_convert[1,...], dim=0))
                         dice_metric_batch_train(y_pred=torch.unsqueeze(train_outputs_convert[0,...], dim=0), y=torch.unsqueeze(train_labels_convert[1,...], dim=0))
                         
@@ -218,6 +284,8 @@ class TrainLoop():
                     dice_metric_batch_train.reset()
     
                     
+                    # figure of the first sample of the last training batch of the loop:
+                    # first colour channel of the image, label and prediction (sigmoid of the logits)
                     plt.subplot(1,3,1)
                     plt.imshow(train_images[0,0,:,:].detach().cpu())
                     plt.title('x')
@@ -239,6 +307,7 @@ class TrainLoop():
     
         print(f"train completed, last_metric: {metric:.4f} at epoch: {epoch}")
         
+        # ---- after the last epoch: save the weights, the lists of values and their plots ----
         torch.save(model.state_dict(), last_model_path)
     
         with open(odir+specs+'_epoch_loss_values.txt','w') as f:
@@ -262,6 +331,7 @@ class TrainLoop():
         plot_loss(metric_values_train, 'metric_values_train', index, odir, specs)
     
         
+        # move the "mean_batch" Dice values to the CPU before they are written
         metric_batch_values_ch1_detached = [x.detach().cpu() for x in metric_batch_values_ch1]
         metric_batch_values_ch1_detached_train = [x.detach().cpu() for x in metric_batch_values_ch1_train]
         
@@ -275,7 +345,7 @@ class TrainLoop():
                 h.write(f"{line}\n")
         plot_loss(metric_batch_values_ch1_detached_train, 'metric_batch_values_ch1_train', index, odir, specs)
     
-        # keep record of which images were used for training and which images were used for testing
+        # printed architecture of the model
         with open(odir+specs+'0_model.txt','w') as g:
             g.write(f'{model}')
         
@@ -283,6 +353,10 @@ class TrainLoop():
 
 
 def plot_loss(loss_ls, name, index, odir, specs):
+        """Plot a list of values and save the figure as <odir><specs>_<name>.jpg.
+
+        The values are drawn into the current matplotlib axes.
+        """
         plt.plot(loss_ls)
         plt.title(name+', fold '+str(index))
         plt.tight_layout()

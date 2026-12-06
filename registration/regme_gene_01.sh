@@ -5,6 +5,19 @@
 #SBATCH -p bigmem
 #SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
 #SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+
+# ISBI 2023 pipeline, 2D registration of the gene sections to the backlit sections, state 0: rigid.
+# Called by align_ish in ISH_2Dreg_slurm_isbi.ipynb, which submits one SLURM job per section and passes the
+# environment variables:
+#   BL1       moving image: the gene section before registration
+#   BF        registration target: the backlit section that is nearest to the gene section, from the smoothed stack of the
+#             last state of the backlit registration (defines the grid of the output)
+#   ODIR      output folder of this state; FNAME: file name of the section without extension
+#   PRETRAFO and STATE are passed as well; they do not enter the registration.
+# registration/2D/regme_gene_01.sh holds the same commands.
+# Writes ${ODIR}/trafo/trafo_${FNAME}Composite.h5 (and InverseComposite.h5) and the registered section
+# ${ODIR}/img/${FNAME}.nii.gz (linear interpolation, value 1 outside the image).
+
 echo $HOSTNAME 
 
 

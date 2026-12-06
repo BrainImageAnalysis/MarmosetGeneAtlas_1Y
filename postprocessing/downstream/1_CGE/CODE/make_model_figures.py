@@ -36,8 +36,8 @@ ROOT1 = os.path.normpath(os.path.join(HERE, '..')) + '/'
 RESDIR = os.environ.get('CGE_RESDIR', ROOT1 + 'OUTPUTS/onestack')   # results folder of the pipeline
 OUT = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/onestack') + '/model_comparison'
 PRIMARY = 'anat_stpt300'
-PRIM = dict(norm='gene_z', pca_var=None)
-MM = 1 / 25.4
+PRIM = dict(norm='gene_z', pca_var=None)                       # primary CGE definition (as PRIM in make_figures.py)
+MM = 1 / 25.4                                                  # inches per mm: figure sizes below are given in mm
 
 matplotlib.rcParams.update({
     'svg.fonttype': 'none', 'pdf.fonttype': 42, 'ps.fonttype': 42,
@@ -59,9 +59,10 @@ STYLE = {
     'log2':    ('logarithmic', '#2ca02c', '-.', 0.75, 3),
     'lin2':    ('linear', '#bcbd22', '-.', 0.75, 3),
 }
-KEPT = ['exp3', 'strexp4', 'pow3']
-ALL = ['exp3', 'strexp4', 'pow3', 'gauss3', 'log2', 'exp2', 'pow2', 'lin2']
+KEPT = ['exp3', 'strexp4', 'pow3']                             # the three models kept in the text
+ALL = ['exp3', 'strexp4', 'pow3', 'gauss3', 'log2', 'exp2', 'pow2', 'lin2']   # all eight models, in legend order
 
+# x-axis names of the boundary-respecting parcellations; ORDER = their order on the axis
 NICE = {'anat_stpt300': 'STPT 300 (primary)', 'anat_stpt200': 'STPT 200', 'anat_bma300': 'BMA 300', 'anat_bma200': 'BMA 200',
         'anat_mbm300': 'MBM 300', 'anat_mbm200': 'MBM 200', 'anat_mbca300': 'MBCA 300 (cortex)', 'anat_mbca200': 'MBCA 200 (cortex)',
         'anat_stpt300_cortex': 'STPT 300, cortex subset', 'anat_stpt300_subcortex': 'STPT 300, subcortex subset',
@@ -70,6 +71,7 @@ ORDER = list(NICE)
 
 
 def save(fig, name):
+    """write the figure as png (600 dpi), svg and pdf into OUT, name the font Arial in the svg, close the figure"""
     for ext, kw in [('png', dict(dpi=600)), ('svg', {}), ('pdf', {})]:
         fig.savefig(f'{OUT}/{name}.{ext}', facecolor='white', **kw)
     p = f'{OUT}/{name}.svg'
@@ -80,10 +82,13 @@ def save(fig, name):
 
 
 def letter(ax, s, dx=-0.13):
+    """panel letter `s` above the top left corner of `ax` (dx = horizontal position in axes fractions)"""
     ax.text(dx, 1.04, s, transform=ax.transAxes, fontsize=8, fontweight='bold', va='bottom', ha='left')
 
 
 def data():
+    """Pairs of the primary parcellation (dd = distance in mm, cc = CGE), the fit of every model in ALL to them, and
+    the model table T2 of the primary run. Stops if the exp3 λ fitted here differs from the one in T2."""
     d = dict(np.load(f'{RESDIR}/cache/{PRIMARY}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **PRIM)
     dd, cc, _ = cg.pairs(C, cg.centroid_distances(d['comw']))
@@ -95,6 +100,7 @@ def data():
 
 
 def fits_panel(ax, dd, cc, fits, models, legend_loc='upper right'):
+    """all pairs (grey), mean CGE in 20 distance bins (black) and the fitted curve of each model in `models`"""
     ax.scatter(dd, cc, s=0.3, c='#d9d9d9', lw=0, rasterized=True, zorder=1)
     xb, yb, _, _ = cg.binned(dd, cc, 20)
     ax.plot(xb, yb, 'o', ms=2.5, mfc='k', mec='k', zorder=6, label='mean CGE, 20 distance bins')
@@ -108,6 +114,8 @@ def fits_panel(ax, dd, cc, fits, models, legend_loc='upper right'):
 
 
 def fig_S6(dd, cc, fits, T2):
+    """S6_model_comparison_eight_models: (a) fits of all eight models, (b) ΔAIC and ΔQAIC of each model (from T2),
+    models sorted by ΔQAIC"""
     fig = plt.figure(figsize=(180 * MM, 72 * MM))
     a = fig.add_axes([0.065, 0.16, 0.40, 0.76]); b = fig.add_axes([0.70, 0.16, 0.28, 0.68])
     fits_panel(a, dd, cc, fits, ALL)
@@ -134,6 +142,7 @@ def fig_S6(dd, cc, fits, T2):
 
 
 def fig_panel(dd, cc, fits):
+    """supp_cge_models_panel: (a) fits of the three models in KEPT, (b) their residuals at the 20 binned means"""
     fig = plt.figure(figsize=(180 * MM, 68 * MM))
     a = fig.add_axes([0.065, 0.17, 0.40, 0.75]); b = fig.add_axes([0.575, 0.17, 0.405, 0.75])
     fits_panel(a, dd, cc, fits, KEPT)
@@ -151,6 +160,8 @@ def fig_panel(dd, cc, fits):
 
 
 def fig_qaic():
+    """supp_cge_models_qaic_three_models: ΔQAIC of the three models in KEPT, relative to the best of the three, for
+    every parcellation of ORDER that has a T2_model_comparison.csv. The values are also written as csv and returned."""
     names = [n for n in ORDER if os.path.exists(f'{RESDIR}/{n}/tables/T2_model_comparison.csv')]
     Q = pd.DataFrame({n: pd.read_csv(f'{RESDIR}/{n}/tables/T2_model_comparison.csv').set_index('model')['QAIC'] for n in names}).T
     D = Q[KEPT].sub(Q[KEPT].min(axis=1), axis=0)

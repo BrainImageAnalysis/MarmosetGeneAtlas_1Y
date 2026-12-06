@@ -10,22 +10,36 @@ Precedence for each slice
   2. sheets           the manual screening sheet (manual_screen_changes_202304.csv) and the annotator notes
                       (source_check_zbroken_matches.csv)
   3. detected         content checks: source_check_sheet.csv (which PNG each NIfTI came from) and tissue_check/*.csv
-                      (tissue vs background, code/tissue_check.py). The edited-slice detector (edited_slices_*) is
-                      used only where tissue_check has no result.
+                      (tissue vs background). The edited-slice detector (edited_slices_*) is used only where
+                      tissue_check has no result.
 Level = where the change was made: PNG (compartment PNG) and/or NIfTI (pipeline NIfTI, before registration).
 Taken from the files when they prove it (e.g. the two PNGs are identical -> PNG), otherwise from the manual screening
 sheet.
 check = only for real conflicts: the manual screening sheet says something the data does not show, or a tissue change
 that no sheet explains and that could not be classified.
-usage: python code/build_slice_changes.py
+
+Inputs (CSV files in the folder above code/)
+  source_check_sheet.csv                       one row per slice NIfTI (rows with sc_category A to F are used)
+  manual_screen_changes_202304.csv             the manual screening sheet
+  source_check_zbroken_matches.csv             annotator notes
+  tissue_check/*.csv, tissue_check_png/*.csv, tissue_check_nifti_redo/*.csv   tissue checks at PNG and NIfTI level
+  edited_slices_all_marmosets_img_recheck.csv  edited-slice detector
+  slice_changes_manual_entries.csv             manual entries (if the file exists)
+  slice_changes.csv                            if it exists, its rows with confirmed = yes are kept as manual entries
+Outputs (same folder)
+  slice_changes.csv, slice_changes.xlsx (sheets: changes, summary, how to read)
+  slice_changes_manual_entries.csv (rewritten with the confirmed rows added)
+  and a summary table printed to the terminal
+usage: python code/build_slice_changes.py     (no arguments; needs openpyxl)
 """
 import csv, glob, os, re
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 C = os.path.dirname(HERE)
-OUT = f"{C}/slice_changes"
+OUT = f"{C}/slice_changes"                              # output name without extension
 ENTRIES = f"{C}/slice_changes_manual_entries.csv"
+# columns of slice_changes.csv / .xlsx
 COLS = ["marmoset", "compartment", "gene", "slice", "file", "change", "level", "source", "details", "check", "notes",
         "confirmed"]
 
@@ -38,9 +52,13 @@ MIRROR = 0.85         # share of the added area that equals the section's own mi
 PNG_DIFFERENT = 0.30  # PNG vs zbroken: residual tissue change > 30% of the section -> a different image
 PNG_RESIDUAL = 0.12   # ... > 12% -> edited, kind not determined
 
+# rd: rows of a CSV file as dicts; K: key of a slice = (marmoset, compartment folder, NIfTI file name)
 rd = lambda f: list(csv.DictReader(open(f, newline="", encoding="utf-8-sig")))
 K = lambda m, c, f: (m, c, f)
 
+# --- read the inputs -------------------------------------------------------------------------------------------------
+# sc: one row per slice NIfTI; sheet: rows of the manual screening sheet per slice; annot_notes: annotator notes;
+# tc[slice][level]: tissue-check rows at level "PNG" or "NIfTI"; det: edited-slice detector rows
 sc = {K(r["marmoset"], r["gene"], r["file"]): r for r in rd(f"{C}/source_check_sheet.csv") if r["sc_category"][:1] in "ABCDEF"}
 sheet = defaultdict(list)
 for r in rd(f"{C}/manual_screen_changes_202304.csv"):
@@ -76,12 +94,14 @@ if os.path.exists(OUT + ".csv"):
 
 
 def n(x):
+    """x as a float; 0.0 if x is empty or not a number."""
     try:
         return float(x)
     except (TypeError, ValueError):
         return 0.0
 
 
+# flag column of the manual screening sheet -> wording in the change column
 FLAGWORD = {"replace": "replaced", "mirrored": "mirrored", "rotflip": "rotated+flipped", "flip": "flipped",
             "fixed_cropped": "fixed (cropped)", "reexport": "re-exported", "uncertain": "uncertain"}
 
@@ -172,9 +192,12 @@ def png_detected(key, s):
 
 
 def level_of(png, nii):
+    """Levels with a detected change, as text: "PNG", "NIfTI" or "PNG + NIfTI" (png, nii: lists of detected changes)."""
     return " + ".join(x for x, y in (("PNG", png), ("NIfTI", nii)) if y)
 
 
+# --- one row per slice with a change: from the manual screening sheet, else from the detected changes, else from an
+# annotator note
 rows = []
 for key, s in sc.items():
     mid, cmp, f = key
@@ -234,13 +257,14 @@ for k, c in entries.items():
 rows = [r for r in rows if r["change"].strip().lower() not in ("none", "no change", "no")]
 rows.sort(key=lambda x: (x["marmoset"], x["compartment"], int(x["slice"])))
 
+# --- write the CSV files
 with open(OUT + ".csv", "w", newline="") as fh:
     w = csv.DictWriter(fh, COLS); w.writeheader(); w.writerows(rows)
 with open(ENTRIES, "w", newline="") as fh:
     w = csv.DictWriter(fh, COLS); w.writeheader()
     w.writerows(sorted(entries.values(), key=lambda x: (x["marmoset"], x["compartment"], int(x["slice"]))))
 
-# summary
+# --- summary: number of slices per level, source and kind of change ("slice N" replaces the slice numbers)
 cnt_change = Counter(c.strip() for r in rows for c in re.split(r",\s*(?![^()]*\))", r["change"]) if c.strip())
 summ = [("slices with a change", len(rows)), ("with a check", sum(bool(r["check"]) for r in rows)), ("", "")]
 summ += [("level", "slices")] + sorted(Counter(r["level"] or "(not determined)" for r in rows).items())
@@ -250,6 +274,7 @@ summ += [("", ""), ("change", "slices")] + [(re.sub(r"slice \d+", "slice N", k),
 for s_ in summ:
     print(*s_, sep="\t")
 
+# --- Excel workbook: sheet "changes" (rows with a check are filled orange), "summary" and "how to read"
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 wb = Workbook(); ws = wb.active; ws.title = "changes"

@@ -43,6 +43,7 @@ matplotlib.use('Agg')
 
 
 def main():
+    """Run the sections listed in the module docstring, in order. All files are written below OUT."""
 
     # ======================================================================
     # Imports and core dependency
@@ -82,7 +83,7 @@ def main():
     # STPT label ids (0STPT_population_average-atlas_segmentation.txt) of the cortex + hippocampus group:
     #   1 = CEREBRAL CORTEX (cortex_L)          2 = CEREBRAL CORTEX (cortex_R)
     #  17 = Hippocampal formation (hippocampus_L) 18 = Hippocampal formation (hippocampus_R)
-    # Used ONLY by the two restricted jobs in section 2. The whole-hemisphere parcellations do not use it.
+    # Used ONLY by the two restricted jobs (see `jobs`). The whole-hemisphere parcellations do not use it.
     #   anat_stpt_subcortex300: these labels are set to 0, so everything except cortex + hippocampus is parcellated
     #   anat_stpt_cortex300:    only these labels are kept
     # Only the left half of the array is parcellated, and it contains labels 1 and 17 only (2 and 18 have 0 voxels
@@ -91,11 +92,10 @@ def main():
     CTX_HIPPO_STPT = {1, 2, 17, 18}
 
     # ---- rebuild switch: True = move every existing parcellation folder to parcellations/archived_<time>/ and build again
-    REBUILD = os.environ.get('CGE_REBUILD_PARCELLATIONS', '0') == '1'
     # REBUILD only affects folders inside the output folder (OUT).
-    # Fail early if the cge_core.py beside the script does not match: kmeans_parcellate
-    # must fit on all voxels (no n_fit) with n_init=5, the settings that this script
-    # writes as provenance information.
+    REBUILD = os.environ.get('CGE_REBUILD_PARCELLATIONS', '0') == '1'
+    # Fail early if the imported cge_core.py does not match: kmeans_parcellate must have n_init (default 5) and no n_fit.
+    # summary.json records kmeans_fit='all_voxels', kmeans_n_init=N_INIT, so the imported code must match that.
     import inspect
     kmeans_sig = inspect.signature(cg.kmeans_parcellate)
     if (kmeans_sig.parameters['n_init'].default != N_INIT

@@ -16,10 +16,23 @@ reference k = 8 model of step1_verify_and_full_sweep.py:
 
 The brain-masked versions (build_X_masked, downsample2_masked) use brain voxels
 only; they are the input of cluster_genes_nmf_brainmask_select_k.ipynb.
+
+The module is imported, not run:
+  step1_verify_and_full_sweep.py              imports build_X, corr_rows, match, SAVED_X, OUT
+  cluster_genes_nmf_brainmask_select_k.ipynb  imports load_brain_mask, build_X_masked, downsample2_masked,
+                                              corr_rows, match, amari_instability, cophenetic,
+                                              ATLAS, ATLAS_LUT, VOL_SHAPE, MASK_FILE, OUT
+It writes nothing, except the .npy cache of build_X and build_X_masked when a cache path is given.
 """
 import os
 import numpy as np
 
+# Paths, and the grid of the gene volumes
+#   RAW        the gene expression volumes, one array [237, 1, 128, 225, 230]
+#   SAVED_X    stored all-voxel NMF input; step1_verify_and_full_sweep.py compares the output of build_X with it
+#   ATLAS      atlas segmentation of the BMCR template; ATLAS_LUT: its label table
+#   OUT        output folder of the rank selection
+#   VOL_SHAPE  grid of the gene volumes: left hemisphere, 0.1 mm voxels
 DOWNSTREAM = '/home/username/projects_mnt/shimogori_adult/postprocessing/downstream'
 RAW = DOWNSTREAM + '/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/0stpt_w_added_kmeans_regionbyregion_1_WHOLEBRAIN.npy'
 SAVED_X = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/cluster_MIPs/OUT_4_koike/all_genes_norm_4nmf2.pt'
@@ -29,8 +42,10 @@ OUT = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/rank_selection'
 VOL_SHAPE = (128, 225, 230)
 
 
+# ---- all-voxel versions (step1_verify_and_full_sweep.py) ------------------------------------------------
 def build_X(cache=None):
-    """Return the 237 x 6,624,000 float32 NMF input (all voxels of the left-hemisphere volume)."""
+    """Return the 237 x 6,624,000 float32 NMF input (all voxels of the left-hemisphere volume).
+    cache: path of a .npy file. If it exists it is loaded; otherwise the matrix is built and saved there."""
     if cache and os.path.exists(cache):
         return np.load(cache)
     import torch
@@ -48,7 +63,8 @@ def build_X(cache=None):
 
 
 def downsample2(X):
-    """2x2x2 block mean of every gene volume (last odd slice along AP dropped)."""
+    """2x2x2 block mean of every gene volume (last odd slice along AP dropped).
+    X: [rows, 128*225*230]. Returns [rows, 64*112*115]."""
     V = X.reshape(X.shape[0], *VOL_SHAPE)[:, :, :224, :]
     g, a, b, c = V.shape
     return V.reshape(g, a // 2, 2, b // 2, 2, c // 2, 2).mean(axis=(2, 4, 6)).reshape(g, -1)
@@ -71,7 +87,9 @@ def load_brain_mask():
 def build_X_masked(mask, cache=None):
     """NMF input restricted to brain voxels: 237 x n_brain float32.
     Same steps as build_X, but every statistic uses brain voxels only:
-      each gene z-scored over the brain voxels (population SD), then the matrix min-max scaled to [0, 1]."""
+      each gene z-scored over the brain voxels (population SD), then the matrix min-max scaled to [0, 1].
+    mask: boolean array of shape VOL_SHAPE (load_brain_mask) or its flattened version.
+    cache: path of a .npy file. If it exists it is loaded; otherwise the matrix is built and saved there."""
     if cache and os.path.exists(cache):
         return np.load(cache)
     raw = np.load(RAW, mmap_mode='r')                             # [237, 1, 128, 225, 230]
@@ -104,7 +122,9 @@ def downsample2_masked(Xm, mask, min_frac=0.5):
     return out, keep
 
 
+# ---- comparison of NMF solutions -------------------------------------------------------------------------
 def corr_rows(A, B):
+    """Pearson correlation between every row of A and every row of B. Returns [rows of A, rows of B]."""
     A = np.asarray(A, np.float64); B = np.asarray(B, np.float64)   # float32 sums over ~1e6 voxels are inaccurate
     A = A - A.mean(1, keepdims=True); B = B - B.mean(1, keepdims=True)
     A /= np.linalg.norm(A, axis=1, keepdims=True) + 1e-30
@@ -113,7 +133,8 @@ def corr_rows(A, B):
 
 
 def match(C):
-    """Hungarian matching on a correlation matrix; returns matched correlations."""
+    """Hungarian matching on a correlation matrix (one-to-one pairs of rows and columns with the largest summed
+    correlation). Returns (correlations of the matched pairs, their column indices)."""
     from scipy.optimize import linear_sum_assignment
     r, c = linear_sum_assignment(-C)
     return C[r, c], c
