@@ -11,8 +11,8 @@
 # Same transform, metric and resolution levels as the transform type ish_affineinit_state0 of
 # registration/myregfun4.py, which the notebooks of this folder run through call_regme_gene01_antspy2.sh.
 # That type starts from the transform of ants.affine_initializer, this script from [BF,BL1,1].
-# The notebooks of this folder do not call this script. registration/regme_gene_01.sh holds the same commands;
-# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_gene_01.sh
+# The notebooks of this folder do not call this script. registration/ISH_2Dreg_slurm_isbi.ipynb submits it as a
+# SLURM job: VAR=value ... bash 2D/regme_gene_01.sh
 #
 # Environment variables:
 #   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz

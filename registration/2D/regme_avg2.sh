@@ -10,8 +10,8 @@
 # (antsRegistration, then antsApplyTransforms).
 # Same transform, metrics and resolution levels as the transform type ish_2d_bl_2 of registration/myregfun4.py,
 # which the notebooks of this folder run through call_regme_bl_avg2_antspy2.sh.
-# The notebooks of this folder do not call this script. registration/regme_avg2.sh holds the same commands;
-# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_avg2.sh
+# The notebooks of this folder do not call this script. registration/ISH_2Dreg_slurm_isbi.ipynb submits it as a
+# SLURM job: VAR=value ... bash 2D/regme_avg2.sh
 #
 # Environment variables:
 #   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz

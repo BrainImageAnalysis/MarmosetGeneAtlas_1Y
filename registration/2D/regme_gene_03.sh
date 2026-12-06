@@ -11,8 +11,8 @@
 # Same transform, metrics and resolution levels as the transform type ish_state2 of registration/myregfun3.py
 # (SyN gradient step 0.05; myregfun4.py has 0.01),
 # which the notebooks of this folder run through call_regme_gene03_antspy2.sh.
-# The notebooks of this folder do not call this script. registration/regme_gene_03.sh holds the same commands;
-# ISH_2Dreg_slurm_isbi.ipynb submits that file as a SLURM job: VAR=value ... bash regme_gene_03.sh
+# The notebooks of this folder do not call this script. registration/ISH_2Dreg_slurm_isbi.ipynb submits it as a
+# SLURM job: VAR=value ... bash 2D/regme_gene_03.sh
 #
 # Environment variables:
 #   ODIR      output folder; writes ODIR/trafo/trafo_<FNAME>Composite.h5 and ODIR/img/<FNAME>.nii.gz

@@ -53,7 +53,7 @@ Paths in the code point to folders of the computing server on which the pipeline
 ## Code of the ISBI 2023 paper
 The pipeline was first presented in: Poon, C., Rachmadi, M. F., Byra, M., Schlachter, M., Xu, B., Shimogori, T., and Skibbe, H., An automated pipeline to create an atlas of *in situ* hybridization gene expression data in the adult marmoset brain, IEEE 20th International Symposium on Biomedical Imaging (ISBI), 2023.
 
-The code of that paper is in `registration/ISH_2Dreg_slurm_isbi.ipynb`, `registration/ISH_3Dreg_slurm_isbi.ipynb`, the `regme_*.sh` scripts directly in `registration/`, `segmentation/unet_contrastiveloss.ipynb` and `segmentation/unet_pretraining.ipynb`. Its segmentation model has a U-Net architecture and uses the contrastive loss and augmentations of the [SimCLR paper](https://arxiv.org/abs/2002.05709).
+The code of that paper is in `registration/ISH_2Dreg_slurm_isbi.ipynb`, `registration/ISH_3Dreg_slurm_isbi.ipynb`, the scripts `registration/2D/regme_*.sh` and `registration/regme_gene_03_seg.sh`, `segmentation/unet_contrastiveloss.ipynb` and `segmentation/unet_pretraining.ipynb`. Its segmentation model has a U-Net architecture and uses the contrastive loss and augmentations of the [SimCLR paper](https://arxiv.org/abs/2002.05709).
 
 ## License
 Apache License 2.0 (see `LICENSE`).
