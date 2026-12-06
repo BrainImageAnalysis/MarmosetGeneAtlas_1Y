@@ -63,8 +63,8 @@ Usage examples
   python find_edited_slices.py --marmosets R08_0383 R08_0457 --out report.csv
 
   # on the server (paths there differ from the sshfs mounts)
-  python find_edited_slices.py --data-root /disk/charissa/ISH_reg_pipeline/data \\
-      --raw-root /disk/charissa/ISH_reg_pipeline/raw --marmosets R08_0383
+  python find_edited_slices.py --data-root /path/to/ISH_reg_pipeline/data \\
+      --raw-root /path/to/ISH_reg_pipeline/raw --marmosets R08_0383
 
 Requires: numpy, nibabel (scipy optional, for dilating the tissue mask)
 """

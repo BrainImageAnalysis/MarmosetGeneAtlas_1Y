@@ -3,13 +3,15 @@
 #SBATCH -c 20
 #SBATCH -t 240 
 #SBATCH -p bigmem
-#SBATCH -o /disk/charissa/ISH_reg_pipeline/log/slurm.out  
-#SBATCH -e /disk/charissa/ISH_reg_pipeline/log/slurm.error  
+#SBATCH -o /path/to/log/slurm.out  
+#SBATCH -e /path/to/log/slurm.error  
 
 # ISBI 2023 pipeline: apply the transform of the 2D registration of a gene section to its segmentation. No
 # registration is computed.
-# Called by align_ish_seg in ISH_2Dreg_slurm_isbi.ipynb, which submits one SLURM job per section and passes the
-# environment variables:
+# The notebooks of this folder do not call this script. align_ish_seg in registration/ISH_2Dreg_slurm_isbi.ipynb
+# submits it as one SLURM job per section: VAR=value ... bash 2D/regme_gene_03_seg.sh
+#
+# Environment variables:
 #   BL1       image to transform: the segmentation of the section
 #   BF        the backlit section that is nearest to the section, from the smoothed stack of the last state of the
 #             backlit registration (defines the grid of the output)

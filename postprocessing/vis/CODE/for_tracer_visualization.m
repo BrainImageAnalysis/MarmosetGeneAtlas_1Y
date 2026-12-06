@@ -18,27 +18,32 @@
 
 addpath('/home/username/shimogori/shimogori_adult/postprocessing/vis/FROM_HENRIK/ISH_volumerendering/');
 
+% Folders: set these to your own paths (each ends with '/')
+processed_root = '/path/to/PROCESSED/';         % holds BMCR_aligned/ (gene volumes in BMCR space)
+pipeline_root  = '/path/to/ISH_reg_pipeline/';  % holds ref/ (brain mask and template)
+tracer_root    = '/path/to/BMCR_img_data/';     % tracer cases, <case>/3D_stacks_small/
+
 %% Load the volumes
 % Tracer signal (normalized) of case A8aV-R01_0057-TT36, and the region mask
-tracer  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_signal_normalized.nii.gz');
+tracer  = niftiread([tracer_root 'A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_signal_normalized.nii.gz']);
 region_mask = niftiread('/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/REGION_MASKS/substantianigra_striatum2.nii.gz');
 
 % Gene volumes in BMCR space
-th = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/TH_1Y_383-1_y.nii.gz');
-calb2 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/CALB2_1Y_383-5_y.nii.gz');
-pvalb = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/PVALB_1Y_383-4_y.nii.gz');
-drd1 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/DRD1_1Y_369-1_y.nii.gz');
-slc6a3 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/SLC6A3_1Y_391-2_y.nii.gz');
-bace1 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/BACE1_1Y_514-3_y.nii.gz');
-apba1 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/APBA1_1Y_469-9_y.nii.gz');
-reln = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/RELN_1Y_452-12_y.nii.gz');
+th = niftiread([processed_root 'BMCR_aligned/TH_1Y_383-1_y.nii.gz']);
+calb2 = niftiread([processed_root 'BMCR_aligned/CALB2_1Y_383-5_y.nii.gz']);
+pvalb = niftiread([processed_root 'BMCR_aligned/PVALB_1Y_383-4_y.nii.gz']);
+drd1 = niftiread([processed_root 'BMCR_aligned/DRD1_1Y_369-1_y.nii.gz']);
+slc6a3 = niftiread([processed_root 'BMCR_aligned/SLC6A3_1Y_391-2_y.nii.gz']);
+bace1 = niftiread([processed_root 'BMCR_aligned/BACE1_1Y_514-3_y.nii.gz']);
+apba1 = niftiread([processed_root 'BMCR_aligned/APBA1_1Y_469-9_y.nii.gz']);
+reln = niftiread([processed_root 'BMCR_aligned/RELN_1Y_452-12_y.nii.gz']);
 
-btbd3 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/BTBD3_1Y_369-10_y.nii.gz');
-nr4a2 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/NR4A2_1Y_469-4_y.nii.gz');
-cplx3 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/CPLX3_1Y_447-7_y.nii.gz');
+btbd3 = niftiread([processed_root 'BMCR_aligned/BTBD3_1Y_369-10_y.nii.gz']);
+nr4a2 = niftiread([processed_root 'BMCR_aligned/NR4A2_1Y_469-4_y.nii.gz']);
+cplx3 = niftiread([processed_root 'BMCR_aligned/CPLX3_1Y_447-7_y.nii.gz']);
 
 % Brain mask
-brain = niftiread('/disk/charissa/ISH_reg_pipeline/ref/gene_avg_sym_2024_resliced_mask2.nii.gz');
+brain = niftiread([pipeline_root 'ref/gene_avg_sym_2024_resliced_mask2.nii.gz']);
 
 % Scale the tracer signal to a maximum of 1
 tracer = double(tracer);
@@ -47,7 +52,7 @@ tracer = tracer/max(tracer,[] ,'all');
 %%  bmcr template
 
 % Template scaled to a maximum of 255, shown alone
-bmcr = niftiread('/disk/charissa/ISH_reg_pipeline/ref/new_ref_bl_inverted.nii');
+bmcr = niftiread([pipeline_root 'ref/new_ref_bl_inverted.nii']);
 bmcr = bmcr/max(bmcr,[],'all')*255;
 h = volshow(bmcr)
 viewer = h.Parent;
@@ -111,8 +116,8 @@ imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vi
 % Tracer (positive voxels), slc6a3 and drd1 in one RGB volume
 
 % Positive-voxel tracer volumes of two cases
-tracer1  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
-tracer2  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aD-R01_0048-TT31/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
+tracer1  = niftiread([tracer_root 'A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz']);
+tracer2  = niftiread([tracer_root 'A8aD-R01_0048-TT31/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz']);
 
 % Brain mask scaled to a maximum of 1
 brain = brain/max(brain,[] ,'all');

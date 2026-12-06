@@ -3,8 +3,8 @@
 #SBATCH -c 20
 #SBATCH -t 240 
 #SBATCH -p bigmem
-#SBATCH -o /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.out  
-#SBATCH -e /disk/k_raid/usr/skibbe-h/DATA/charissa_ISH/poster/stack_align/log/slurm.error  
+#SBATCH -o /path/to/log/slurm.out  
+#SBATCH -e /path/to/log/slurm.error  
 
 # Backlit section to blockface section, affine, with the ANTs command-line programs
 # (antsRegistration, then antsApplyTransforms).

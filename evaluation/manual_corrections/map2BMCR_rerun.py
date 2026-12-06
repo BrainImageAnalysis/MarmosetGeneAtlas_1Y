@@ -55,7 +55,7 @@ args = parser.parse_args()
 
 # ---- folders: INR warps (one folder per marmoset) and the rerun root
 trafos = os.environ.get('SHIMO_INR', '/data/home/username/projects_mnt/skibbe_database/ISH/')
-charissa_db = os.environ.get('SHIMO_RERUN_ROOT', '/data/home/username/projects_mnt/ISH_reg_pipeline_rerun_noslurm/')
+data_db = os.environ.get('SHIMO_RERUN_ROOT', '/data/home/username/projects_mnt/ISH_reg_pipeline_rerun_noslurm/')
 
 
 warp = args.warp
@@ -79,7 +79,7 @@ print("warp : ",warp)
 trafo = trafos + TRAFO_MID + "/"+warp
 
 # registered 2D sections: state 3 of a gene compartment, state 10 of a backlit compartment
-moving_folder = charissa_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
+moving_folder = data_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
 
 # ---- no INR warp but an ANTs backlit->template composite (R08_0457): warp with the composite (ants_bl3d.py), save, stop
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

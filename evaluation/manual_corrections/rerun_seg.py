@@ -46,7 +46,7 @@ INR = os.environ.get("SHIMO_INR", MNT + "skibbe_database/ISH/")                 
 TEMPLATE = os.environ.get("SHIMO_TEMPLATE", MNT + "skibbe_database/template/STPT/new_ref_bl.nii")
 REPO = os.environ.get("SHIMO_REPO", os.path.normpath(os.path.join(HERE, "..", "..")) + "/")
 ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")
-REF_AVG = os.environ.get("SHIMO_REF_AVG", REPO + "gene_avg_sym_2024_resliced.nii.gz")  # = /disk/charissa/ISH_reg_pipeline/ref/
+REF_AVG = os.environ.get("SHIMO_REF_AVG", REPO + "gene_avg_sym_2024_resliced.nii.gz")  # a copy of the file in ref/ of the pipeline folder
 # <MID>/01_backlit_state10.npy: boolean volume on the grid of img_unmasked; its True voxels are set to 0 in img.nii.gz
 TISSUE_MASKS = DATA + "2d_reg_tissue_masks/"
 # folders that --root must not overlap

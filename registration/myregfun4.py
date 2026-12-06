@@ -34,6 +34,7 @@ import pandas as pd
 import itertools
 import sys
 
+from ants import apply_transforms
 from ants import apply_transforms_to_points
 from ants import utils
 from ants.core import ants_image as iio

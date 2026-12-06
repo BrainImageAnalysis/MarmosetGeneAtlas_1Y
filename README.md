@@ -48,12 +48,12 @@ Folders are named after what the code does.
 | `checkpoints.tsv`, `supervised_training_splits.tsv` | List of the 50 trained segmentation models, and the image stacks used for training and testing in a supervised run. |
 | `shimogori-cge-requirements.txt`, `shimogori-visium-requirements.txt` | Python environments of the CGE and Visium analyses. |
 
-Paths in the code point to folders of the computing server on which the pipeline ran (`/home/username/...`, `/disk/...`). Change them to your own folders.
+The folders of the registration data and of the section images are set once per file: in the cell under "Folders" at the top of a notebook, or in the first lines of a script (`pipeline_root`, `raw_root`, `align_db`). Set them to your own folders. Other paths in the code point to folders of the computing server on which the pipeline ran (`/home/username/...`, `/disk/...`); change them to your own folders.
 
 ## Code of the ISBI 2023 paper
 The pipeline was first presented in: Poon, C., Rachmadi, M. F., Byra, M., Schlachter, M., Xu, B., Shimogori, T., and Skibbe, H., An automated pipeline to create an atlas of *in situ* hybridization gene expression data in the adult marmoset brain, IEEE 20th International Symposium on Biomedical Imaging (ISBI), 2023.
 
-The code of that paper is in `registration/ISH_2Dreg_slurm_isbi.ipynb`, `registration/ISH_3Dreg_slurm_isbi.ipynb`, the scripts `registration/2D/regme_*.sh` and `registration/regme_gene_03_seg.sh`, `segmentation/unet_contrastiveloss.ipynb` and `segmentation/unet_pretraining.ipynb`. Its segmentation model has a U-Net architecture and uses the contrastive loss and augmentations of the [SimCLR paper](https://arxiv.org/abs/2002.05709).
+The code of that paper is in `registration/ISH_2Dreg_slurm_isbi.ipynb`, `registration/ISH_3Dreg_slurm_isbi.ipynb`, the scripts `registration/2D/regme_*.sh`, `segmentation/unet_contrastiveloss.ipynb` and `segmentation/unet_pretraining.ipynb`. Its segmentation model has a U-Net architecture and uses the contrastive loss and augmentations of the [SimCLR paper](https://arxiv.org/abs/2002.05709).
 
 ## License
 Apache License 2.0 (see `LICENSE`).

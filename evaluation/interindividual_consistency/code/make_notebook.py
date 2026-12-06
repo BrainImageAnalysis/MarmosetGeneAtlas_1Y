@@ -57,7 +57,7 @@ def first_existing(*paths):
 
 # sshfs mount first, then the server paths -- edit if your layout differs
 PROJ = first_existing('/home/username/projects_mnt/shimogori_adult', '/home/username/shimogori/shimogori_adult')
-PROCESSED = first_existing('/home/username/projects_mnt/PROCESSED', '/disk/charissa/PROCESSED')
+PROCESSED = first_existing('/home/username/projects_mnt/PROCESSED', '/path/to/PROCESSED')
 
 GENE_ROOT  = f'{PROCESSED}/by_gene_all_reallinks'
 BRAIN_MASK = f'{PROCESSED}/gene_avg_sym_2024_resliced_mask2.nii.gz'

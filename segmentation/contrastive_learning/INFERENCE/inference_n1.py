@@ -10,16 +10,16 @@ segmentation/meta_net/average_segs.ipynb averages the maps of all models afterwa
 Reads
   - model files *_best_statedict.pt in `run_dir` (.../contrastive_learning/OUTPUTS/models/20240617_nopretrain_reweighted1/),
     written by the training notebooks in contrastive_learning/CODE/; they are loaded to the CPU first
-  - /disk/charissa/ISH_reg_pipeline/data/0mids_w_bls.txt: one marmoset ID per line
-  - RGB section images imgRGB*.nii.gz in /disk/charissa/ISH_reg_pipeline/data/<marmoset>/out/<compartment>/3/rgb/
+  - <pipeline_root>/data/0mids_w_bls.txt: one marmoset ID per line
+  - RGB section images imgRGB*.nii.gz in <pipeline_root>/data/<marmoset>/out/<compartment>/3/rgb/
     for every gene compartment (*_gene) of these marmosets
 Writes
   - <odir>/<YYYYMM>_contrastive_<setting>/<model>/<marmoset>_<compartment>_state2/img*.nii.gz: the output of one
     model for one section (2D, float, affine of the input section). <YYYYMM>, <setting> and <model> (the name up to
     '_maxepochs') are taken from the model file name; the output file has the input name without 'RGB'. '_state2'
-    is a constant part of the folder name. odir = /disk/charissa/ISH_reg_pipeline/segs2024/
+    is a constant part of the folder name. odir = <pipeline_root>/segs2024/
 How to run
-  python inference_n1.py      (no arguments; edit `run_dir`, the marmoset list, the input subfolder, the first
+  python inference_n1.py      (no arguments; edit `pipeline_root`, `run_dir`, the marmoset list, the input subfolder, the first
   index of the loop over the input folders and `odir` in the file). The '#%%' lines divide the file into cells for
   editors that run a script cell by cell.
 
@@ -39,6 +39,11 @@ import torch
 from monai.inferers import SlidingWindowInferer
 
 from numpy.lib import recfunctions as rfn
+
+#%% folders
+# Set this to your own path (it ends with '/').
+# pipeline_root: folder of the registration pipeline. Used here: data/ (one folder per marmoset), segs2024/ (model outputs)
+pipeline_root = '/path/to/ISH_reg_pipeline/'
 
 #%%
 import torch
@@ -77,7 +82,7 @@ device
 #%% input folders
 # marmoset IDs, one per line
 mid_ls = []
-with open('/disk/charissa/ISH_reg_pipeline/data/0mids_w_bls.txt','r') as f:
+with open(pipeline_root+'data/0mids_w_bls.txt','r') as f:
     for line in f:
         mid_ls.append(line.split('\n')[0])
 mid_ls[4], len(mid_ls)
@@ -85,7 +90,7 @@ mid_ls[4], len(mid_ls)
 # inf_idir_ls: one folder of section images per gene compartment of the listed marmosets
 inf_idir_ls = []    
 for mid in mid_ls:
-    test_im_root = '/disk/charissa/ISH_reg_pipeline/data/'+mid+'/out/'
+    test_im_root = pipeline_root+'data/'+mid+'/out/'
     dir_ls = sorted([os.path.join(test_im_root, x) + '/3/rgb/' for x in os.listdir(test_im_root) if '_gene' in x])
     inf_idir_ls.extend(dir_ls)
 print(inf_idir_ls[:5])
@@ -215,7 +220,7 @@ for f in range(len(models_f)):  # for each model
 ttt = transforms.ToTensor()   # [H, W, 3] array -> [3, H, W] tensor; 8-bit values are scaled to 0-1
 
 # root folder of the outputs
-odir = '/disk/charissa/ISH_reg_pipeline/segs2024/'
+odir = pipeline_root+'segs2024/'
 
 for i in range(189,len(inf_idir_ls)):   # one gene compartment at a time, from input folder 189 on
     f = sorted(glob.glob(inf_idir_ls[i]+'*imgRGB*.nii.gz'))

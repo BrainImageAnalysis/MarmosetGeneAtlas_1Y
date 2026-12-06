@@ -25,7 +25,7 @@ Command line (called by `run_map2BMCR.sh` and `run_map2BMCR_nobl.sh`):
     --no_padding_scale  in-plane factor used with --no_padding (default 2.0)
 
 Inputs
-    <charissa_db>/<mid>/out/<gene>/3/img/img_*.nii.gz
+    <data_db>/<mid>/out/<gene>/3/img/img_*.nii.gz
                         registered sections of a gene compartment (`10/img/` for the backlit compartment), values
                         0 to 1. With --RGB the files `imgR_*`, `imgG_*` and `imgB_*` of the same folder are read.
     <trafos>/<mid or mid_backlit>/<warp>
@@ -59,6 +59,13 @@ import torch
 import argparse
 
 
+# Folders: set these to your own paths (each ends with '/').
+# pipeline_root: folder of the registration pipeline. Used here: data/ (registered sections)
+# align_db:      database of the stack alignment: ISH/<marmoset>/INR/stack/warp_g.tar.gz (sampling grids) and
+#                template/STPT/new_ref_bl.nii (BMCR template)
+pipeline_root = '/path/to/ISH_reg_pipeline/'
+align_db = '/path/to/stack_alignment_database/'
+
 # Command-line arguments (see the module docstring).
 parser = argparse.ArgumentParser(description="")
 parser.add_argument("--mid",type=str,required=True)
@@ -72,8 +79,8 @@ parser.add_argument("--no_padding_scale",type=float,default=2.0)
 args = parser.parse_args()
 
 # Root folders: sampling grids of the stack alignment (one folder per marmoset) and registered sections.
-trafos = '/disk/skibbe/DATA/ISH_nora_adult/database/ISH/'
-charissa_db = '/disk/charissa/ISH_reg_pipeline/data/'
+trafos = align_db+'ISH/'
+data_db = pipeline_root+'data/'
 
 
 warp = args.warp
@@ -100,14 +107,14 @@ trafo = trafos + TRAFO_MID + "/"+warp
 
 
 # Registered sections: state 3 of the 2D registration for gene compartments, state 10 for the backlit compartment.
-moving_folder = charissa_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
+moving_folder = data_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
 # Sampling grid of the stack alignment: (1, X, Y, Z, 3), positions in the section stack for every output voxel.
 warp_torch = torch.load(trafo)
 
 
 
 # Template: its affine and shape define the output space.
-ref_fn = "/disk/skibbe/DATA/ISH_nora_adult/database/template/STPT/new_ref_bl.nii"
+ref_fn = align_db+"template/STPT/new_ref_bl.nii"
 THE_AFFINE = nib.load(ref_fn).affine
 THE_SHAPE = nib.load(ref_fn).shape
 
