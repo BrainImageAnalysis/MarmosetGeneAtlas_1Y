@@ -1,43 +1,37 @@
-"""Fig. 3 and the cortex-only / subcortex-only CGE figures in the LAYOUT OF THE EARLIER MANUSCRIPT, with the 2026 results.
+"""Fig. 3 and the cortex-only / subcortex-only CGE figures at print size, with region brackets and PC maps.
 
-Earlier versions (2025 revision, made by hand from notebook outputs; not reproducible from code):
-    Fig. 3                    VIS/zold/FOR_REVISIONS_2025/figure_WHOLEBRAIN.{png,svg}
-    cortex + HipF only        OUTPUTS/FOR_REVISIONS/rosa_revision_20250328/CORTEX_HIPPO_L.png   (288 parcels)
-    subcortex only            OUTPUTS/FOR_REVISIONS/rosa_revision_20250328/SUBCORTEX_L.png      (288 parcels)
-Each had a CGE heatmap with region brackets, CGE against distance with binned means and an exponential fit, and maps of
-principal components (parcel centroids coloured by PC score, side view). Fig. 3 also had region masks with MATLAB 3D
-renders of the parcels (panel b) and the λ scaling plot (panel d).
+Each figure has a CGE heatmap with region brackets, CGE against distance with binned means and an exponential fit, and
+maps of principal components (parcel centroids coloured by PC score, side view). Fig. 3 also has region masks with
+the parcels on a sagittal slice, and the λ scaling plot.
 
-What is the same as before: panel content and order, jet colour maps, region brackets, PC maps seen from the side.
-What changed (2026 analysis, as in the manuscript text):
+Content:
   - data: anat_stpt300 (primary), anat_stpt_cortex300 and anat_stpt_subcortex300 (each region divided into parcels of
     about equal volume that do not cross region boundaries; full-voxel k-means, n_init = 5);
-  - CGE: genes z-scored across parcels, Pearson correlation across genes, no PCA (was parcel z-score + PCA 95%);
-  - CGE against distance: ALL pairs (negative CGE included; before: CGE > 0 only), 20 equal-count bins, fit
+  - CGE: genes z-scored across parcels, Pearson correlation across genes, no PCA;
+  - CGE against distance: ALL pairs (negative CGE included), 20 equal-count bins, fit
     A exp(-d/λ) + f0 to all pairs, λ with the marmoset x parcel bootstrap 95% CI (from each run's results.json);
-  - PC maps: RECOMPUTED here, principal components of the same normalised parcel x gene matrix used for CGE (before: of
-    the parcel-z-scored matrix); the sign of a PC is arbitrary. Rendered as in the earlier figures (rosa2 notebook cell
-    121): matplotlib 3D scatter of the parcel centres in world coordinates, jet, depth shading, view_init(0, 0); the
-    axes are zoomed and the end-on axis has no tick labels. One file per PC in original_layout/pc_maps_single/. The scores,
-    loadings and variance explained are also written as csv (OUTPUTS/REVISION2026_v2_fullvox_ninit5/pc_maps/);
-  - Fig. 3 panel b: the MATLAB 3D renders could not be remade (made by hand, no code). They are replaced by sagittal
-    slices of the region masks and of the parcels. Panel b can be swapped back for the 3D renders by hand.
+  - PC maps: principal components of the same normalised parcel x gene matrix used for CGE; the sign of a PC is
+    arbitrary. Drawn as a matplotlib 3D scatter of the parcel centres in world coordinates, jet, depth shading,
+    view_init(0, 0); the axes are zoomed and the end-on axis has no tick labels. One file per PC in
+    print_layout/pc_maps_single/. The scores, loadings and variance explained are also written as csv (RESDIR/pc_maps/);
+  - Fig. 3 region panel: sagittal slices of the region masks and of the parcels.
 
-Print format (2026-11-17): figures are drawn at their final size (183 mm = 7.2 in wide, two journal columns), so font
-sizes and line weights in the svg are the printed ones: all text 6–8 pt Arial, all lines 0.5–1.5 pt. Arial is not
-installed on the server; Liberation Sans (identical letter widths) is used to lay out the text and the svg names the
+Print format: figures are drawn at their final size (183 mm = 7.2 in wide, two journal columns), so font
+sizes and line weights in the svg are the printed ones: all text 6–8 pt Arial, all lines 0.5–1.5 pt. Where Arial is
+not installed, Liberation Sans (identical letter widths) is used to lay out the text and the svg names the
 font as Arial, so it shows in Arial wherever Arial is installed. Text stays editable text in the svg. check_svg() lists
 every font size and stroke width in the written svg files and fails if one is outside these limits.
 
-Fig. 3 is controlled from the notebook Fig3_original_layout.ipynb (options for PCs, panel b slice and resolution, page
-height; region check of panel a; copies the result to VIS/FOR_MANUSCRIPT/alternatives/). Since 2026-11-18: panel b is
-drawn from upsampled slices and the svg rasters are written at 600 dpi (they were 72 dpi); Fig. 3 shows PC1–5.
+Fig. 3 is controlled from the notebook Fig3_print_layout.ipynb (options for PCs, region-panel slice and resolution, page
+height; region check of the CGE matrix; copies the result to VIS/FOR_MANUSCRIPT/alternatives/). The region panel is
+drawn from upsampled slices and the svg rasters are written at 600 dpi; Fig. 3 shows PC1–5.
 
 Run everything (about 1 min, reads only saved outputs):
-    cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python make_figures_original_layout.py [--pcs 1,4]
-Writes: VIS/REVISION2026_v2_fullvox_ninit5/original_layout/
-            Fig3_original_layout.{png,svg}, Fig_cortex_only.{png,svg}, Fig_subcortex_only.{png,svg}, PCmaps_<atlas>.{png,svg}
-        OUTPUTS/REVISION2026_v2_fullvox_ninit5/pc_maps/
+    cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python make_figures_print_layout.py [--pcs 1,4]
+Writes (FIGDIR and RESDIR as in make_figures.py):
+        FIGDIR/print_layout/
+            Fig3_matrix_first.{png,svg}, Fig_cortex_only.{png,svg}, Fig_subcortex_only.{png,svg}, PCmaps_<atlas>.{png,svg}
+        RESDIR/pc_maps/
             <atlas>_pc_scores.csv (per parcel: label, region, centroid in mm on the parcellation grid, PC1–5 scores),
             <atlas>_pc_loadings.csv (per gene: gene-list row, gene folder, PC1–5 loadings), pc_variance.csv
 """
@@ -54,16 +48,16 @@ import matplotlib
 import matplotlib.ticker
 import matplotlib.pyplot as plt
 
-import make_figures_v2 as mf
+import make_figures as mf
 cg = mf.cg
 
-OUT = mf.FIGDIR + '/original_layout'
-PCOUT = mf.OUTV2 + '/pc_maps'
+OUT = mf.FIGDIR + '/print_layout'
+PCOUT = mf.RESDIR + '/pc_maps'
 GENE_LIST = os.path.normpath(os.path.join(mf.HERE, '../../../202402_done_genes.txt'))   # row order of the gene matrices
 STPT_SEG = mf.SEGDIR + mf.SEGFILE['stpt']
 CROP = (slice(0, 128), slice(93, 318), slice(None))           # parcellation grid = atlas[:128, 93:318, :] (left hemisphere)
 CTX_IDS = [1, 17]                                              # STPT cortex_L, hippocampus_L
-# region order in the heatmaps (as in the earlier figures): cortex + HipF, then the subcortex
+# region order in the heatmaps: cortex + HipF, then the subcortex
 ORDER = ['CER', 'HipF', 'THAL', 'Cd', 'Pu', 'Acb', 'SC/IC', 'PAG', 'AMG', 'ic', 'Cl', 'Pn', 'BNST', 'SN', 'GP', 'CB', 'SEP']
 SHORT = dict(mf.SHORT, **{'Bed nucleus of the stria terminalis': 'BNST'})
 
@@ -88,11 +82,11 @@ LINE = dict(c='0.3', lw=.5, clip_on=False)                     # region brackets
 # ---------------------------------------------------------------------------------------------------------------
 def load(atlas):
     """everything drawn for one parcellation, from its results.json, cache and parcellation file"""
-    R = json.load(open(f'{mf.OUTV2}/{atlas}/results.json'))
-    d = dict(np.load(f'{mf.OUTV2}/cache/{atlas}.npz', allow_pickle=True))
+    R = json.load(open(f'{mf.RESDIR}/{atlas}/results.json'))
+    d = dict(np.load(f'{mf.RESDIR}/cache/{atlas}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **mf.PRIM)
     D = cg.centroid_distances(d['comw']); dd, cc, _ = cg.pairs(C, D)
-    reg = pd.read_csv(f'{mf.OUTV2}/parcellations/{atlas}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
+    reg = pd.read_csv(f'{mf.RESDIR}/parcellations/{atlas}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
     preg = np.array([SHORT.get(r, r) for r in reg.loc[d['labels']].values])
     order = np.argsort([ORDER.index(r) for r in preg], kind='stable')   # region by region, label order within a region
     # PCs of the normalised parcel x gene matrix used for CGE (genes z-scored, then each parcel z-scored, as cge_matrix)
@@ -101,7 +95,7 @@ def load(atlas):
     X = (X - X.mean(1, keepdims=True)) / X.std(1, ddof=1, keepdims=True)
     S, Vk, _, ev = cg.pca_scores(X, k=5)
     # parcel centroids in voxels of the parcellation grid (same axes as the slices)
-    parc = np.load(f'{mf.OUTV2}/parcellations/{atlas}/parcellation.npy')
+    parc = np.load(f'{mf.RESDIR}/parcellations/{atlas}/parcellation.npy')
     idx = np.nonzero(parc); lab = parc[idx]
     n = np.bincount(lab, minlength=parc.max() + 1).astype(float)
     cen = np.stack([np.bincount(lab, weights=i, minlength=parc.max() + 1) / np.maximum(n, 1) for i in idx], 1)[d['labels']]
@@ -136,10 +130,10 @@ def region_table(P, atlas, seg=None):
     index range, and a check of each parcel's region against the atlas voxels.
       region_name   from OUTPUTS/.../parcellations/<atlas>/parcel_regions.csv (written by make_anat_parcellations.py
                     when the parcellation was made: each atlas region is split into parcels, so every parcel has one region)
-      short         abbreviation drawn in the figure (SHORT, from make_figures_v2.py)
+      short         abbreviation drawn in the figure (SHORT, from make_figures.py)
       atlas_check   share of the parcels' voxels whose STPT segmentation label equals the region id in parcel_regions.csv
                     (1.0 = every voxel of every parcel of this block lies in that region)"""
-    reg = pd.read_csv(f'{mf.OUTV2}/parcellations/{atlas}/parcel_regions.csv').set_index('label')
+    reg = pd.read_csv(f'{mf.RESDIR}/parcellations/{atlas}/parcel_regions.csv').set_index('label')
     o = P['order']; lab = P['labels'][o]; names = P['preg'][o]
     seg = np.asarray(nib.load(STPT_SEG).dataobj)[CROP].astype(int) if seg is None else seg
     m = P['parc'] > 0; pv = P['parc'][m]; sv = seg[m]
@@ -180,8 +174,8 @@ def heatmap(ax, P, groups=False, cbar=True, min_label=5, tick_step=None, label_g
         a, b = s - .5 + .15, e - .5 - .15
         ax.plot([a, a, b, b], [-off * .5, -off, -off, -off * .5], **LINE)
         ax.plot([-off * .5, -off, -off, -off * .5], [a, a, b, b], **LINE)
-    # label_groups: {'Cl/Pn/SN/GP': ['Cl', 'Pn', 'SN', 'GP']} = one name (and leader) for adjacent small regions, as the
-    # submitted figure did; each region keeps its own bracket
+    # label_groups: {'Cl/Pn/SN/GP': ['Cl', 'Pn', 'SN', 'GP']} = one name (and leader) for adjacent small regions;
+    # each region keeps its own bracket
     member = {r: g for g, rs in (label_groups or {}).items() for r in rs}
     pending_labels, done = [], set()
     for nm, s, e in segs:
@@ -225,7 +219,7 @@ def _spread(pos, gap, lo, hi):
 
 def _region_labels(ax, labels, n, off):
     """region names on top (vertical) and left of the matrix, each joined to the middle of its bracket by a thin leader
-    line (as the submitted figure); names are spread apart so they never overlap, however small the region"""
+    line; names are spread apart so they never overlap, however small the region"""
     if not labels:
         return
     ax.apply_aspect()
@@ -255,21 +249,20 @@ def scatter(ax, P, title=None, zero_line=True, dot_size=.5, dot_alpha=.25):
 
 
 def pcmap(ax, P, k, cbar=True, s=10, cbar_shrink=1.0, zlabels=True, cbar_loc='right', title=None):
-    """PC map rendered as in the earlier figures (rosa2 notebook, cell 121, "from henrik"): matplotlib 3D scatter of the
+    """PC map: matplotlib 3D scatter of the
     parcel centres of mass in world coordinates (COM_world = affine[:3, :3] @ COM, here the cached `comw`), coloured by
-    the PC score with 'jet' (colour range = min..max of the scores, as before), default depth shading, seen with
-    view_init(0, 0), colorbar(fraction=0.02, pad=0). `ax` must be a 3D axes (projection='3d').
-    Only the marker size is set (s), because the panels are smaller than the notebook's default figure."""
+    the PC score with 'jet' (colour range = min..max of the scores), default depth shading, seen with
+    view_init(0, 0), colorbar(fraction=0.02, pad=0). `ax` must be a 3D axes (projection='3d'). s = marker size."""
     c = P['comw']
     sc = ax.scatter(c[:, 0], c[:, 1], c[:, 2], c=P['S'][:, k], cmap='jet', s=s)
     ax.view_init(0, 0)
-    # two changes from the notebook: zoom (matplotlib pads 3D axes heavily, so the points filled only half the panel)
-    # and no tick labels on the x axis, which is seen end-on (in the notebook they were squeezed into one corner)
+    # zoom (matplotlib pads 3D axes heavily; without it the points fill only half the panel)
+    # and no tick labels on the x axis, which is seen end-on
     ax.set_box_aspect(None, zoom=1.45)
     ax.set_xticks([])
     title = f"PC{k + 1} ({100 * P['evr'][k]:.1f}% of variance)" if title is None else title
     ax.tick_params(pad=0)
-    if cbar and cbar_loc == 'top':                                # as the submitted figure: horizontal colourbar above the map
+    if cbar and cbar_loc == 'top':                                # horizontal colourbar above the map
         cb = plt.colorbar(sc, ax=ax, location='top', fraction=.06, pad=-.02, shrink=cbar_shrink, aspect=14)
         cb.ax.tick_params(pad=1, length=2)
         cb.ax.set_title(title, loc='left', pad=3)
@@ -290,7 +283,7 @@ def _slice_x(seg):
 
 
 def masks_and_parcels(axs, P, seg, x, upsample=8):
-    """Fig. 3 b (replaces the MATLAB 3D renders): for cortex + HipF and for the subcortex, the region mask and the parcels
+    """Fig. 3 region panel: for cortex + HipF and for the subcortex, the region mask and the parcels
     of the primary parcellation on one sagittal slice. The slice is enlarged `upsample` times (each voxel -> upsample x
     upsample pixels, no smoothing) so that region outlines are thin; the image is then drawn at the save dpi (600)."""
     up = lambda a: np.repeat(np.repeat(a, upsample, 0), upsample, 1)
@@ -302,7 +295,7 @@ def masks_and_parcels(axs, P, seg, x, upsample=8):
     outline = mf.outline(sl)
     if upsample >= 4:                                              # outlines 2 sub-pixels wide (0.2 voxel at upsample 10)
         outline |= np.roll(outline, 1, 0) | np.roll(outline, 1, 1)
-    ext = (0, sl.shape[1] / upsample, 0, sl.shape[0] / upsample)   # axes in voxels of the original grid
+    ext = (0, sl.shape[1] / upsample, 0, sl.shape[0] / upsample)   # axes in voxels of the parcellation grid
     for row, (nm, regmask, parcmask) in enumerate([('cortex + HipF', np.isin(sl, CTX_IDS), ctx_vox),
                                                    ('subcortex', (sl > 0) & ~np.isin(sl, CTX_IDS), sub_vox)]):
         a1, a2 = axs[row]
@@ -325,22 +318,21 @@ def masks_and_parcels(axs, P, seg, x, upsample=8):
             a.axis('off')
 
 
-# colours of the submitted figure (figure_WHOLEBRAIN2.svg): mouse ages = matplotlib "Dark2", marmoset purple, human grey
+# colours of the λ panel (scaling_coloured): mouse ages = matplotlib "Dark2", marmoset purple, human grey
 AGE_COL = {'E11pt5': '#1b9e77', 'E13pt5': '#d95f02', 'E15pt5': '#7570b3', 'E18pt5': '#e7298a', 'P4': '#66a61e',
            'P14': '#e6ab02', 'P28': '#a6761d'}
-# label offsets (points) for each age, roughly where the submitted figure put them
+# label offsets (points) for each age
 AGE_OFF = {'E11pt5': (-4, 9, 'center'), 'E13pt5': (0, -9, 'center'), 'E15pt5': (2, -9, 'left'), 'E18pt5': (-2, 6, 'right'),
            'P4': (-3, 5, 'right'), 'P14': (-3, 7, 'right'), 'P28': (3, -8, 'left')}
 COL_MARMOSET, COL_HUMAN, COL_POWER, COL_PROP = '#800080', '#808080', '#1e90ff', '#bcbd22'
-# (2026-11-29) False = omit the open diamond (marmoset value with the Lau et al. normalisation and binning) from the λ panel;
-# that value is still reported in STAR Methods and the Supplement.
+# False = omit the open diamond (marmoset value with the Lau et al. normalisation and binning) from the λ panel.
 SHOW_LAU_EXACT = True
 
 
 def scaling_coloured(ax, P):
-    """λ against brain size, coloured as in the submitted figure: each mouse age its own colour with its name, group
-    names (mouse embryonic / postnatal, marmoset, human) in their colours, legend for the two scaling lines only.
-    The animal drawings of the submitted figure are not drawn (paste them in by hand)."""
+    """λ against brain size, coloured: each mouse age its own colour with its name, group
+    names (mouse embryonic / postnatal, marmoset, human) in their colours, legend for the two scaling lines
+    (and the Lau-pipeline marmoset value if SHOW_LAU_EXACT)."""
     R = P['R']; sc = R['scaling']; mouse = pd.DataFrame(sc['mouse']); human = sc['human']; lau = R['lau_exact']
     lam, lo, hi = P['lam'], P['lo'], P['hi']; dm = sc['marmoset_primary']['d']
     eb = dict(elinewidth=.8, capsize=1.5, capthick=.6)
@@ -375,7 +367,7 @@ def scaling_coloured(ax, P):
 
 
 def scaling(ax, P):
-    """λ against brain size (same data as Fig. 3 panel b of make_figures_v2)"""
+    """λ against brain size (same data as Fig. 3 panel b of make_figures)"""
     R = P['R']; sc = R['scaling']; mouse = pd.DataFrame(sc['mouse']); human = sc['human']; lau = R['lau_exact']
     lam, lo, hi = P['lam'], P['lo'], P['hi']
     eb = dict(elinewidth=.8, capsize=0)
@@ -406,10 +398,10 @@ def _letters(fig, cells, dx=.055, dy=.012):
                  lab, fontsize=FS_LETTER, weight='bold')
 
 
-def fig3_original_layout(P, pcs=(0, 1, 2, 3, 4), pcs_per_row=5, height=9.6, pc_row_height=.55, upsample=8, x=None,
-                         pc_marker=None, pc_letter='per_map'):
+def fig3_matrix_first(P, pcs=(0, 1, 2, 3, 4), pcs_per_row=5, height=9.6, pc_row_height=.55, upsample=8, x=None,
+                      pc_marker=None, pc_letter='per_map'):
     """a heatmap | b region masks + parcels; c CGE vs distance | d scaling; then the PC maps (0-based indices `pcs`),
-    `pcs_per_row` per row. The earlier figure showed PCA1 and PCA4 as e, f: pcs=(0, 3), pcs_per_row=2.
+    `pcs_per_row` per row. For PC1 and PC4 as e, f: pcs=(0, 3), pcs_per_row=2.
     height: figure height (in); pc_row_height: height of one PC row relative to the heatmap row (1.15);
     upsample: panel b enlargement; x: sagittal slice of panel b (None = the slice with most regions, _slice_x);
     pc_letter: 'per_map' (e, f, g, ...) or 'one' (one letter for all PC maps)."""
@@ -438,15 +430,15 @@ def fig3_original_layout(P, pcs=(0, 1, 2, 3, 4), pcs_per_row=5, height=9.6, pc_r
     return fig
 
 
-def fig3_submitted_layout(P, pcs=(0, 1, 2, 3, 4), width=WIDTH, height=None, row_ratios=(.36, .40, .22), upsample=8, x=None,
-                          pc_marker=3, coloured_scaling=True, dot_size=1.5, dot_alpha=.4, heatmap_ticks=50, min_label=1,
-                          label_groups=None):
-    """Fig. 3 in the arrangement and proportions of the SUBMITTED figure (figure_WHOLEBRAIN2.svg, 206.6 x 220.3 mm):
-        a CGE vs distance        | b λ vs brain size (coloured as submitted)
+def fig3_distance_first(P, pcs=(0, 1, 2, 3, 4), width=WIDTH, height=None, row_ratios=(.36, .40, .22), upsample=8, x=None,
+                        pc_marker=3, coloured_scaling=True, dot_size=1.5, dot_alpha=.4, heatmap_ticks=50, min_label=1,
+                        label_groups=None):
+    """Fig. 3 with CGE vs distance first (page proportions 206.6 x 220.3 mm):
+        a CGE vs distance        | b λ vs brain size (coloured)
         c region masks + parcels | d CGE matrix
         e PC maps in one row, horizontal colourbars on top
-    row_ratios: heights of the three rows measured in the submitted figure (0.36 / 0.40 / 0.24 of the height);
-    height None = the submitted aspect ratio (220.3 / 206.6) at `width`."""
+    row_ratios: relative heights of the three rows;
+    height None = aspect ratio 220.3 / 206.6 at `width`."""
     seg = np.asarray(nib.load(STPT_SEG).dataobj)[CROP].astype(int)
     x = _slice_x(seg) if x is None else x
     height = width * 220.30 / 206.65 if height is None else height
@@ -469,7 +461,7 @@ def fig3_submitted_layout(P, pcs=(0, 1, 2, 3, 4), width=WIDTH, height=None, row_
 
 def save(fig, folder, name, dpi=600):
     """png and svg; the svg's raster parts (panel b images, scatter points) are also written at `dpi`
-    (matplotlib's svg default is 72 dpi, which made panel b blurry)"""
+    (matplotlib's svg default is 72 dpi, which blurs the slice images)"""
     fig.savefig(f'{folder}/{name}.png', dpi=dpi); fig.savefig(f'{folder}/{name}.svg', dpi=dpi)
 
 
@@ -495,7 +487,7 @@ def fig_pcs(P, atlas):
 
 
 def fig_pc_single(P, k):
-    """one PC map per file, as the notebook saved them (stpt_<n>_WHOLEBRAIN_<k>.svg), for assembling figures by hand"""
+    """one PC map per file, for assembling figures by hand"""
     fig = plt.figure(figsize=(2.4, 2.1))
     pcmap(fig.add_subplot(projection='3d'), P, k, s=8)
     fig.subplots_adjust(left=0, right=.95, top=.92, bottom=.02); return fig
@@ -531,12 +523,12 @@ def main(pcs=(0, 1, 2, 3, 4)):
     plt.rcParams.update(STYLE)
     os.makedirs(OUT, exist_ok=True)
     var = []
-    for atlas, name, title in [('anat_stpt300', 'Fig3_original_layout', None),
+    for atlas, name, title in [('anat_stpt300', 'Fig3_matrix_first', None),
                                ('anat_stpt_cortex300', 'Fig_cortex_only', 'cerebral cortex and hippocampal formation only, {n} brain parcels'),
                                ('anat_stpt_subcortex300', 'Fig_subcortex_only', 'subcortex only, {n} brain parcels')]:
         P = load(atlas)
         var.append(save_pcs(P, atlas))
-        fig = fig3_original_layout(P, pcs) if title is None else fig_subset(P, title.format(n=P['n']))
+        fig = fig3_matrix_first(P, pcs) if title is None else fig_subset(P, title.format(n=P['n']))
         save(fig, OUT, name); plt.close(fig)
         f2 = fig_pcs(P, atlas); save(f2, OUT, f'PCmaps_{atlas}'); plt.close(f2)
         os.makedirs(f'{OUT}/pc_maps_single', exist_ok=True)
@@ -556,6 +548,6 @@ def main(pcs=(0, 1, 2, 3, 4)):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--pcs', default='1,2,3,4,5', help='PCs shown in Fig. 3 (1-based; earlier figure: 1,4). Layout options: use the notebook Fig3_original_layout.ipynb')
+    ap.add_argument('--pcs', default='1,2,3,4,5', help='PCs shown in Fig. 3 (1-based, e.g. 1,4). Layout options: use the notebook Fig3_print_layout.ipynb')
     a = ap.parse_args()
     main(tuple(int(x) - 1 for x in a.pcs.split(',')))

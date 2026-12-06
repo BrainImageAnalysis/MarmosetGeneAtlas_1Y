@@ -138,7 +138,7 @@ def myapply(fixed, moving, transformlist,
                 else:
                     mytx = mytx + ['-t', transformlist[i]]
 
-            if threedflag:  # likely this does not work
+            if threedflag:
                 args = ['-v', str(1),
                         '-d', str(3),
                         '--float', str(1),
@@ -147,10 +147,10 @@ def myapply(fixed, moving, transformlist,
                         '-r', f,
                         '-n', 'Linear',
                         '-t', transformlist,
-                        '--default-value','0', #'-e', str(imagetype)
+                        '--default-value','0',
                        ]
                        
-                print(f'\n\nthreedflag=={threedflag}')#, \nargs: {args}, \nmytx: {mytx}')
+                print(f'\n\nthreedflag=={threedflag}')
                 args = args + mytx
             elif compose is None:
                 args = ['-d', fixed.dimension,
@@ -160,7 +160,6 @@ def myapply(fixed, moving, transformlist,
                         '--default-value','1',
                         '-n', interpolator]
                 args = args + mytx
-            #tfn = '%scomptx.nii.gz' % compose if compose is not None else 'NA'
             tfn = '%s.nii.gz' % compose if compose is not None else 'NA'
             if compose is not None and threedflag==False:
                 mycompo = '[%s,1]' % tfn
@@ -174,7 +173,6 @@ def myapply(fixed, moving, transformlist,
 
             myargs = utils._int_antsProcessArguments(args)
 
-            # NO CLUE WHAT THIS DOES OR WHY IT'S NEEDED
             for jj in range(len(myargs)):
                 if myargs[jj] is not None:
                     if myargs[jj] == '-':

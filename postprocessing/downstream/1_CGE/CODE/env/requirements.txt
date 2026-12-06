@@ -1,4 +1,4 @@
-# CGE revision 2026 environment (tested 2026-11-13, Python 3.12.14).
+# CGE analysis environment (tested with Python 3.12.14).
 # torch must come from the CPU index:  --index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0
 numpy==2.5.4

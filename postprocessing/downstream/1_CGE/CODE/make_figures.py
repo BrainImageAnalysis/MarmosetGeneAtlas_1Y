@@ -1,28 +1,26 @@
-"""Figures and summary table of the CGE revision 2026 (full-voxel / n_init=5 version), made from saved outputs only.
+"""Figures and summary table of the CGE analysis, made from saved outputs only.
 
-This is the code behind every cross-parcellation figure and every Fig. 3 panel. It was moved here on 2026-11-17 from
-the figure cells of CGE_vs_distance_summary.ipynb, without changing what is drawn. The notebook now calls these
-functions. Nothing is refitted except the curves drawn in F3, which are recomputed from the cached gene matrices; the
+This is the code behind every cross-parcellation figure and every Fig. 3 panel. CGE_vs_distance_summary.ipynb calls
+these functions. Nothing is refitted except the curves drawn in F3, which are recomputed from the cached gene matrices; the
 λ values in their legends come from each parcellation's results.json.
 
 Run (about 2 min; no gene volumes are read):
     cd 1_CGE/CODE
-    ~/.venvs/shimogori-cge/bin/python make_figures_v2.py                # everything
-    ~/.venvs/shimogori-cge/bin/python make_figures_v2.py --only fig3    # just the Fig. 3 panels
-    parts: table, checks, F1, F2, F3, F4, fig3, copy
+    ~/.venvs/shimogori-cge/bin/python make_figures.py                # everything
+    ~/.venvs/shimogori-cge/bin/python make_figures.py --only fig3    # just the Fig. 3 panels
+    parts: table, checks, F1, F2, F3, F4, fig3, copy, S6S7
 
-Reads (all under 1_CGE/OUTPUTS/REVISION2026_v2_fullvox_ninit5/, written by the pipeline):
+Reads (all under the results folder RESDIR = 1_CGE/OUTPUTS/onestack/, written by the pipeline; CGE_RESDIR overrides):
     <atlas>/results.json, <atlas>/tables/*.csv, cache/<atlas>.npz, summary_all_atlases.csv,
     parcellations/anat_stpt300/{parcellation.npy, parcel_regions.csv}, and the atlas segmentations in downstream/DATA/resliced_2024/
 
 Writes:
-    tables  -> OUTPUTS/REVISION2026_v2_fullvox_ninit5/summary/   T0_all_parcellations.{csv,md,png}, README.md
-    figures -> VIS/REVISION2026_v2_fullvox_ninit5/
+    tables  -> RESDIR/summary/   T0_all_parcellations.{csv,md,png}, README.md
+    figures -> FIGDIR = VIS/onestack/ (CGE_FIGDIR overrides)
                  fig3/                      Fig3a–d panels and Fig3_combined (png 300/250 dpi + svg)
                  across_parcellations/      F1–F4 (png 200 dpi + svg)
                  parcellation_checks/       slice views of chosen parcellations, overview of the anat_* parcellations
                  supplementary_anat_stpt300/  copies of the primary run's S2–S10 figures (made by CGE_vs_distance.ipynb)
-Which figure comes from which code is listed in VIS/REVISION2026_v2_fullvox_ninit5/README.md.
 """
 import os
 import sys
@@ -43,9 +41,9 @@ import cge_core as cg                                          # noqa: E402
 import run_cge_vs_distance as runner                           # noqa: E402  summary() = collect every results.json
 
 ROOT1 = os.path.normpath(os.path.join(HERE, '..')) + '/'    # 1_CGE/
-OUTV2 = runner.OUTV2                                           # OUTPUTS/REVISION2026_v2_fullvox_ninit5 (env CGE_OUTV2 overrides)
-SUMDIR = OUTV2 + '/summary'                                    # tables
-FIGDIR = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/REVISION2026_v3_onestack')   # (2026-11-26) v3; v2 figures kept   # figures
+RESDIR = runner.RESDIR                                         # OUTPUTS/onestack (env CGE_RESDIR overrides)
+SUMDIR = RESDIR + '/summary'                                   # tables
+FIGDIR = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/onestack')  # figures
 SUB = {k: f'{FIGDIR}/{k}' for k in ['fig3', 'across_parcellations', 'parcellation_checks', 'supplementary_anat_stpt300']}
 SEGDIR = os.path.normpath(os.path.join(HERE, '../../DATA/resliced_2024')) + '/'
 SEGFILE = {'stpt': 'STPT_population_average-atlas_segmentation_resliced2024.nii.gz', 'bma': 'BMA_atlas_segmentation_resliced2024.nii.gz',
@@ -54,7 +52,7 @@ PRIMARY_ATLAS = 'anat_stpt300'
 PRIM = dict(norm='gene_z', pca_var=None)                       # primary CGE definition (= PRIMARY in CGE_vs_distance.ipynb)
 
 # svg text stays text (editable text boxes, not glyph outlines), font Arial (laid out with Liberation Sans, which has
-# Arial's letter widths; _save names it Arial in the svg). Added 2026-11-18; before, svg text was drawn as paths in DejaVu Sans.
+# Arial's letter widths; _save names it Arial in the svg).
 matplotlib.rcParams.update({'svg.fonttype': 'none', 'font.family': 'sans-serif',
                             'font.sans-serif': ['Arial', 'Liberation Sans', 'DejaVu Sans']})
 
@@ -86,9 +84,9 @@ def build_table(refresh=True):
     if refresh:
         runner.summary()                                       # refresh summary_all_atlases.csv from every results.json
     # ov: one row per parcellation (coverage, parcels, dropped regions, volumes), written by section 2 of the primary run
-    ov = pd.read_csv(f'{OUTV2}/{PRIMARY_ATLAS}/tables/S2_parcellation_overview.csv')
+    ov = pd.read_csv(f'{RESDIR}/{PRIMARY_ATLAS}/tables/S2_parcellation_overview.csv')
     # sm: one row per parcellation with λ, its two-way bootstrap CI and the Lau-pipeline λ (from each run's results.json)
-    sm = pd.read_csv(OUTV2 + '/summary_all_atlases.csv').set_index('atlas')
+    sm = pd.read_csv(RESDIR + '/summary_all_atlases.csv').set_index('atlas')
     rows = []
     for _, r in ov.iterrows():
         n = r['parcellation']; s = sm.loc[n] if n in sm.index else None
@@ -101,7 +99,7 @@ def build_table(refresh=True):
                      'λ, Lau et al. pipeline (mm)': f"{s['lam_lau_exact']:.2f}" if s is not None else '',
                      'saved at': r['saved_at'].replace('/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/1_CGE/OUTPUTS/', 'OUTPUTS/')})
     TABLE = pd.DataFrame(rows)
-    order = {'anat': 0, 'comparison: boundaries ignored': 1, 'previous version': 2}
+    order = {'anat': 0, 'comparison: boundaries ignored': 1, 'anat, rounded down': 2}
     TABLE = TABLE.sort_values(['group', 'parcellation'], key=lambda c: c.map(order) if c.name == 'group' else c).reset_index(drop=True)
     TABLE.to_csv(SUMDIR + '/T0_all_parcellations.csv', index=False)
     with open(SUMDIR + '/T0_all_parcellations.md', 'w') as f:
@@ -114,13 +112,13 @@ def table_readme_and_image(TABLE):
     KEY = ['parcellation', 'coverage', 'respects region boundaries', 'parcels', 'regions dropped',
            'mean parcel volume (mm³) [central 95% of parcels]', 'λ (mm) [95% CI]']
     K = TABLE[KEY].copy()
-    role = {'anat': 'used (boundaries respected)', 'comparison: boundaries ignored': 'comparison (boundaries ignored)', 'previous version': 'previous version'}
+    role = {'anat': 'used (boundaries respected)', 'comparison: boundaries ignored': 'comparison (boundaries ignored)', 'anat, rounded down': 'comparison (pieces rounded down)'}
     K.insert(1, 'role', TABLE['group'].map(role))
     loc = TABLE[['parcellation', 'saved at']]
     with open(SUMDIR + '/README.md', 'w') as f:
         f.write('# All parcellations: summary table\n\n'
-                f'Made by `CODE/make_figures_v2.py` (called from `CGE_vs_distance_summary.ipynb`) on {time.strftime("%Y-%m-%d %H:%M")}. '
-                f'Primary parcellation: **{PRIMARY_ATLAS}**. Figures: `VIS/REVISION2026_v2_fullvox_ninit5/`. '
+                f'Made by `CODE/make_figures.py` (called from `CGE_vs_distance_summary.ipynb`) on {time.strftime("%Y-%m-%d %H:%M")}. '
+                f'Primary parcellation: **{PRIMARY_ATLAS}**. Figures: `VIS/onestack/`. '
                 'Each parcellation as NIfTI (analysed parcels only): `parcellations/nifti/`.\n\n'
                 '- **λ (mm) [95% CI]:** correlation length from CGE(d) = A·exp(−d/λ) + f₀ fitted to all parcel pairs (genes z-scored, no PCA); 95% CI from the marmoset × parcel bootstrap (B = 1000).\n'
                 '- **Parcel volume:** the mean, and in brackets the range covering the central 95% of parcels. This is the spread across parcels, not a confidence interval; the mean is exact.\n'
@@ -130,11 +128,11 @@ def table_readme_and_image(TABLE):
                 '  - The other boundary-respecting whole-brain parcellations (STPT 200, BMA, MBM at 200/300) show that the choice of atlas does not matter.\n'
                 '  - MBCA covers essentially only the cortex, so it is compared with the cortex-only parcellations.\n'
                 '  - The boundary-ignoring parcellations go in the Supplement.\n'
-                '  - Previous versions are kept for reference only.\n\n'
+                '  - `anatsep290` and `subcortex288` (pieces per region rounded down) are kept for comparison only.\n\n'
                 '![table](T0_all_parcellations.png)\n\n' + K.to_markdown(index=False) +
                 '\n\n## Where each parcellation is saved (under `1_CGE/`)\n\n' + loc.to_markdown(index=False) +
                 '\n\nFull table, including Lau-pipeline λ and parcel volume CV: `T0_all_parcellations.csv` / `.md`.\n')
-    colours = {'used (boundaries respected)': '#fde0dd', 'comparison (boundaries ignored)': '#eeeeee', 'previous version': '#deebf7'}
+    colours = {'used (boundaries respected)': '#fde0dd', 'comparison (boundaries ignored)': '#eeeeee', 'comparison (pieces rounded down)': '#deebf7'}
     fig, ax = plt.subplots(figsize=(17, 0.36 * len(K) + 1)); ax.axis('off')
     tb = ax.table(cellText=K.values, colLabels=[c.replace(' [central 95% of parcels]', '\n[central 95%]').replace('respects region boundaries', 'respects\nboundaries') for c in K.columns],
                   cellLoc='left', loc='center', colWidths=[.12, .14, .19, .055, .04, .17, .12, .095])
@@ -154,7 +152,7 @@ def table_readme_and_image(TABLE):
 # 2. Sanity check: slices of a parcellation with the atlas region boundaries in white
 # ---------------------------------------------------------------------------------------------------------------
 def load_parcellation(path):
-    """.npy (anat_*) or torch .pt (older parcellations) -> int array (128, 225, 230) = left hemisphere, y cropped to 93:318"""
+    """.npy (anat_*) or torch .pt (the other parcellations) -> int array (128, 225, 230) = left hemisphere, y cropped to 93:318"""
     if path.endswith('.npy'):
         return np.load(path).astype(np.int64)
     import torch
@@ -179,11 +177,11 @@ def outline(seg2d):
 
 def show_parcellation(TABLE, name, n_slices=4):
     """sagittal / coronal / horizontal slices of one parcellation, with the atlas region boundaries in white.
-    Only analysed parcels are shown (for anatsep290 this hides label 0, the cortex parcel lost to the background label)."""
+    Only analysed parcels are shown (for anatsep290 this hides label 0, the cortex parcel that shares the background label)."""
     import nibabel as nib
     row = TABLE.set_index('parcellation').loc[name]
     parc = load_parcellation(ROOT1 + 'OUTPUTS/' + row['saved at'].split('OUTPUTS/', 1)[1])
-    used = np.load(f'{OUTV2}/cache/{name}.npz', allow_pickle=True)['labels']          # parcels actually analysed (subsets, empty parcels removed)
+    used = np.load(f'{RESDIR}/cache/{name}.npz', allow_pickle=True)['labels']         # parcels actually analysed (subsets, empty parcels removed)
     parc = np.where(np.isin(parc, used), parc, 0)
     seg = np.asarray(nib.load(SEGDIR + SEGFILE[atlas_of(name)]).dataobj); seg = seg[:seg.shape[0] // 2, 93:318, :].astype(np.int64)
     lut = np.zeros(parc.max() + 1, int); lut[used] = np.random.default_rng(0).permutation(len(used)) + 1   # shuffled colours: neighbours differ
@@ -213,9 +211,10 @@ def show_parcellation(TABLE, name, n_slices=4):
 # 3. Figures across parcellations (F1–F4)
 # ---------------------------------------------------------------------------------------------------------------
 def fig_F1(TABLE, sm):
-    """F1: λ with its 95% CI for every parcellation, grouped as used / comparison / previous version"""
+    """F1: λ with its 95% CI for every parcellation, grouped as boundaries respected (used) / boundaries ignored /
+    boundaries respected with pieces per region rounded down"""
     groups = [('anat', 'tab:red', 'boundaries respected (used)'), ('comparison: boundaries ignored', 'tab:grey', 'boundaries ignored (comparison)'),
-              ('previous version', 'tab:blue', 'previous version')]
+              ('anat, rounded down', 'tab:blue', 'boundaries respected, pieces rounded down (comparison)')]
     T = TABLE.merge(sm[['lam', 'lam_lo', 'lam_hi']], left_on='parcellation', right_index=True)
     fig, ax = plt.subplots(figsize=(8, 0.32 * len(T) + 1.2))
     for k, (_, r) in enumerate(T.iterrows()):
@@ -248,7 +247,7 @@ def fig_F2(sm):
 def curve(name, nb=20):
     """recompute the primary CGE for one parcellation from its cache -> all pairs, the exp fit, and nb binned means
     (the λ printed in the legend comes from that parcellation's own run, sm; the fit here is only for drawing)"""
-    d = dict(np.load(f'{OUTV2}/cache/{name}.npz', allow_pickle=True))
+    d = dict(np.load(f'{RESDIR}/cache/{name}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **PRIM); dd, cc, _ = cg.pairs(C, cg.centroid_distances(d['comw']))
     A, lam, f0 = cg.fit_exp3(dd, cc); xs, ys, _, _ = cg.binned(dd, cc, nb)
     return dd, cc, A, lam, f0, xs, ys
@@ -256,7 +255,7 @@ def curve(name, nb=20):
 
 def fig_F3(sm):
     """F3: whole brain vs cortex vs subcortex. 'dense' = parcellated on their own (anat_stpt_cortex300 /
-    anat_stpt_subcortex300, 300 parcels each), as the original's '## for cortex + hippocampus' and '## for subcortex' runs"""
+    anat_stpt_subcortex300, 300 parcels each)"""
     fig, ax = plt.subplots(figsize=(7, 4.2))
     for name, c, lab in [(n_, c_, l_) for n_, c_, l_ in [(PRIMARY_ATLAS, 'k', 'whole brain'), ('anat_stpt_cortex300', 'tab:purple', 'cortex + hippocampus'), ('anat_stpt_subcortex300', 'tab:green', 'subcortex')] if n_ in sm.index]:
         dd, cc, A, lam, f0, xs, ys = curve(name); xx = np.linspace(dd.min(), dd.max(), 200); s = sm.loc[name]
@@ -269,8 +268,8 @@ def fig_F3(sm):
 def fig_F4(TABLE):
     """F4: ΔQAIC of the decay models across boundary-respecting parcellations, from each run's T2_model_comparison.csv
     (section 6 of CGE_vs_distance.ipynb): AIC corrected for dependent pairs. Returns (fig, table of ΔQAIC)."""
-    anat = [n for n in TABLE.parcellation if n.startswith('anat_') and os.path.exists(f'{OUTV2}/{n}/tables/T2_model_comparison.csv')]
-    q = pd.DataFrame({n: pd.read_csv(f'{OUTV2}/{n}/tables/T2_model_comparison.csv').set_index('model')['dQAIC'] for n in anat}).T
+    anat = [n for n in TABLE.parcellation if n.startswith('anat_') and os.path.exists(f'{RESDIR}/{n}/tables/T2_model_comparison.csv')]
+    q = pd.DataFrame({n: pd.read_csv(f'{RESDIR}/{n}/tables/T2_model_comparison.csv').set_index('model')['dQAIC'] for n in anat}).T
     fig, ax = plt.subplots(figsize=(9, 3.6)); w = 0.27; x = np.arange(len(q))
     for k, (m, c, lab) in enumerate([('exp3', 'tab:red', 'exponential + offset'), ('strexp4', 'tab:orange', 'stretched exponential + offset'), ('pow3', 'tab:blue', 'power law + offset')]):
         ax.bar(x + (k - 1) * w, q[m], w, color=c, label=lab)
@@ -290,22 +289,22 @@ SHORT = {'CEREBRAL CORTEX': 'CER', 'Hippocampal formation': 'HipF', 'THALAMUS': 
 
 def fig3():
     """Fig. 3 panels a–d (each png 300 dpi + svg) and the combined figure (png 250 dpi + svg).
-    Compared with the submitted Fig. 3 (original notebook): panel a shows ALL pairs (negative CGE included, the
-    original plotted CGE > 0 only), and λ comes from the primary definition (genes z-scored, no PCA) with a bootstrap CI.
+    Panel a shows ALL pairs (negative CGE included), and λ comes from the primary definition (genes z-scored, no PCA)
+    with a bootstrap CI.
     Everything comes from the primary run: results.json (A, λ, f0, CI, scaling, Lau) and the cached gene matrix /
     parcel geometry (to redraw the pairs and the CGE matrix). Returns (combined figure, dict of the printed numbers)."""
     out = SUB['fig3']
-    R = json.load(open(f'{OUTV2}/{PRIMARY_ATLAS}/results.json'))
-    d = dict(np.load(f'{OUTV2}/cache/{PRIMARY_ATLAS}.npz', allow_pickle=True))
+    R = json.load(open(f'{RESDIR}/{PRIMARY_ATLAS}/results.json'))
+    d = dict(np.load(f'{RESDIR}/cache/{PRIMARY_ATLAS}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **PRIM); D = cg.centroid_distances(d['comw']); dd, cc, _ = cg.pairs(C, D)
     A, lam, f0 = R['primary']['A'], R['primary']['lam'], R['primary']['f0']; lo, hi = R['uncertainty']['twoway']['lam']['lo'], R['uncertainty']['twoway']['lam']['hi']
     xs, ys, _, _ = cg.binned(dd, cc, 20); xx = np.linspace(dd.min(), dd.max(), 300)
     # region of every analysed parcel (for the region ticks of panel d); parcels are in label order, i.e. region after region
-    reg = pd.read_csv(f'{OUTV2}/parcellations/{PRIMARY_ATLAS}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
+    reg = pd.read_csv(f'{RESDIR}/parcellations/{PRIMARY_ATLAS}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
     preg = reg.loc[d['labels']].values
     preg_s = np.array([SHORT.get(r, r) for r in preg])
     sc = R['scaling']; mouse = pd.DataFrame(sc['mouse']); human = sc['human']; lau = R['lau_exact']
-    parc = np.load(f'{OUTV2}/parcellations/{PRIMARY_ATLAS}/parcellation.npy')
+    parc = np.load(f'{RESDIR}/parcellations/{PRIMARY_ATLAS}/parcellation.npy')
 
     def panel_a(ax):
         # all pairs (blue), 20 binned means (black), fit A·exp(−d/λ) + f0 to all pairs (red)
@@ -360,26 +359,26 @@ def fig3():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# 5. Copies of figures made elsewhere, so that VIS holds every figure of this version
+# 5. Copies of figures made elsewhere, so that VIS holds every figure
 # ---------------------------------------------------------------------------------------------------------------
 def copy_made_elsewhere():
-    """S2–S10 of the primary run (made by CGE_vs_distance.ipynb, one per section; see VIS README) and the
-    overview of the anat_* parcellations (made by make_anat_parcellations.ipynb). Copies only: the originals stay put."""
+    """S2–S10 of the primary run (made by CGE_vs_distance.ipynb, one per section) and the
+    overview of the anat_* parcellations (made by make_anat_parcellations.ipynb). Copies only: the source files stay put."""
     n = 0
-    for f in sorted(glob.glob(f'{OUTV2}/{PRIMARY_ATLAS}/figures/S*')):
+    for f in sorted(glob.glob(f'{RESDIR}/{PRIMARY_ATLAS}/figures/S*')):
         shutil.copy2(f, SUB['supplementary_anat_stpt300']); n += 1
     for f in ['overview_parcellations.png', 'overview_parcel_volumes.png']:
-        if os.path.exists(f'{OUTV2}/parcellations/{f}'):
-            shutil.copy2(f'{OUTV2}/parcellations/{f}', SUB['parcellation_checks']); n += 1
+        if os.path.exists(f'{RESDIR}/parcellations/{f}'):
+            shutil.copy2(f'{RESDIR}/parcellations/{f}', SUB['parcellation_checks']); n += 1
     print(f'copied {n} figures made elsewhere into {FIGDIR}')
 
 
 def redraw_S6_S7():
     """S6_model_residuals and S7_sensitivity redrawn from the saved results with text as text (the notebook's own svg
     files, copied by copy_made_elsewhere(), draw text as paths). Same plotting code as CGE_vs_distance.ipynb
-    (sections 6 and 7); written over the copies in supplementary_anat_stpt300/. The originals in OUTPUTS stay untouched."""
+    (sections 6 and 7); written over the copies in supplementary_anat_stpt300/. The files in OUTPUTS stay untouched."""
     out = SUB['supplementary_anat_stpt300']
-    d = dict(np.load(f'{OUTV2}/cache/{PRIMARY_ATLAS}.npz', allow_pickle=True))
+    d = dict(np.load(f'{RESDIR}/cache/{PRIMARY_ATLAS}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **PRIM); dd, cc, _ = cg.pairs(C, cg.centroid_distances(d['comw']))
     xs20, ys20, _, _ = cg.binned(dd, cc, 20)
     fig = plt.figure(figsize=(7, 3.2))
@@ -388,8 +387,8 @@ def redraw_S6_S7():
     plt.axhline(0, c='k', lw=.6); plt.xlabel('distance (mm)'); plt.ylabel('binned mean − model'); plt.legend(fontsize=7)
     plt.title('residuals of the 20 binned means'); plt.tight_layout()
     _save(fig, out, 'S6_model_residuals', bbox_inches='tight', facecolor='white'); plt.close(fig)
-    T3 = pd.read_csv(f'{OUTV2}/{PRIMARY_ATLAS}/tables/T3_sensitivity.csv')
-    lam = json.load(open(f'{OUTV2}/{PRIMARY_ATLAS}/results.json'))['primary']['lam']
+    T3 = pd.read_csv(f'{RESDIR}/{PRIMARY_ATLAS}/tables/T3_sensitivity.csv')
+    lam = json.load(open(f'{RESDIR}/{PRIMARY_ATLAS}/results.json'))['primary']['lam']
     fig, ax = plt.subplots(figsize=(8, 0.28 * len(T3) + 1))
     yv = np.arange(len(T3))
     ax.hlines(yv, T3.lam_lo, T3.lam_hi, color='grey'); ax.plot(T3.lam, yv, 'ko', ms=4)

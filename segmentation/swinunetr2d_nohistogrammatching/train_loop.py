@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Created on Thu Nov  2 10:33:19 2023
-
-@author: charissa
+Training loop: train one model per cross-validation fold, validate with the
+Dice metric, and save the model weights, loss values and metric values.
 """
 import os
 import time
 from datetime import date
 
 import torch
-#from torch.utils.tensorboard import SummaryWriter
 
 import monai
 from monai.config import print_config
@@ -32,43 +30,26 @@ import matplotlib.pyplot as plt
 class TrainLoop():
     
     def __init__(self, train_loaders, val_loaders, device, max_epochs):
-        #print(f'in init -----')
         self.train_loaders = train_loaders
         self.val_loaders = val_loaders
         self.device = device
-        self.nsplits = 5  #nsplits
+        self.nsplits = 5
         self.max_epochs = max_epochs
         
     def run_loop(self):
-        #print(f'in run_loop ---')
         models = [self.trainer(i) for i in range(self.nsplits)]   
     
     def trainer(self, index):
-        #print(f'in train for index {index} -----')
         # define model
         model = monai.networks.nets.SwinUNETR(
-                img_size=(512,512), #(512,512,8), 
-                #patch_size=(2,2),
-                #depths=(2,2),
+                img_size=(512,512),
                 in_channels=3,
                 out_channels=1,
-                spatial_dims=2,#3,
+                spatial_dims=2,
             ).to(self.device)
-        
-        if False:
-            model = monai.networks.nets.UNet(
-                    spatial_dims=3,
-                    in_channels=3,
-                    out_channels=1,
-                    kernel_size=3,
-                    up_kernel_size=3,
-                    channels=(16,32,64),
-                    strides=(2,2),
-                    num_res_units=2,
-                ).to(self.device)
     
             
-        loss_function = DiceLoss(sigmoid=True)  #, to_onehot_y=True
+        loss_function = DiceLoss(sigmoid=True)
         
         optimizer = torch.optim.Adam(model.parameters(), 1e-3)
     
@@ -94,8 +75,6 @@ class TrainLoop():
         metric_batch_values_ch1 = []
         metric_batch_values_ch1_train = []
         
-        #max_epochs=150
-        
         # naming
         today = date.today()
         today = today.strftime("%Y%m%d")
@@ -114,9 +93,6 @@ class TrainLoop():
         best_model_path = odir+specs+'_bestmodel.pth'
         last_model_path = odir+specs+'_lastmodel.pth'
     
-        # Create a summary writer
-        #writer = SummaryWriter()
-    
     
         for epoch in range(self.max_epochs):
             print("-" * 20)
@@ -130,23 +106,13 @@ class TrainLoop():
                 optimizer.zero_grad()
                 outputs = model(inputs)  # bchwd
     
-                #print(f'outputs: {outputs.shape, outputs.max()}, \nlabels: {labels.shape, labels.max()}')     
-        
                 # inputs to loss have to be bchw[z] 
-                #loss = loss_function(outputs[:,1:2,0,:,:], labels[:,1:2,1,:,:])  # ok
                 loss = loss_function(outputs, labels)
-                #print(outputs[:,:,0,:,:].shape, labels[:,:,1,:,:].shape)
                 
                 loss.backward()
     
-                #writer.add_scalar("Loss/train", loss.item(), epoch)
-    
-                # from henrik, in case of exploding gradients
+                # clip the gradient norm, in case of exploding gradients
                 torch.nn.utils.clip_grad_norm_(model.parameters(),max_norm=2.0,norm_type=2)
-    
-                # add the gradient values to Tensorboard
-                #for name, param in model.named_parameters():
-                #    writer.add_histogram(name + '/grad', param.grad, global_step=step)
                 
                 optimizer.step()
                 
@@ -156,7 +122,6 @@ class TrainLoop():
             epoch_loss /= step
             epoch_loss_values.append(epoch_loss)
             print(f"epoch {epoch + 1} average loss: {epoch_loss:.4f}")
-            #writer.add_scalar("Epoch Loss/train", epoch_loss, epoch)
     
             if (epoch + 1) % val_interval == 0:
                 model.eval()
@@ -176,16 +141,6 @@ class TrainLoop():
                         val_labels_convert = post_label(val_labels)
                         val_outputs_convert = post_pred(val_outputs)
                         
-                        if False:
-                            val_labels_ls = decollate_batch(val_labels)
-                            val_labels_convert = [post_label(val_labels_tensor) for val_labels_tensor in val_labels_ls]
-                            val_outputs_ls = decollate_batch(val_outputs)
-                            val_outputs_convert = [post_pred(val_outputs_tensor) for val_outputs_tensor in val_outputs_ls]
-    
-                        if False:
-                            dice_metric(y_pred=torch.unsqueeze(val_outputs_convert[0], dim=0), y=torch.unsqueeze(val_labels_convert[0], dim=0))
-                            dice_metric_batch(y_pred=torch.unsqueeze(val_outputs_convert[0], dim=0), y=torch.unsqueeze(val_labels_convert[0], dim=0))
-    
                         dice_metric(y_pred=torch.unsqueeze(val_outputs_convert[0,...], dim=0), y=torch.unsqueeze(val_labels_convert[1,...], dim=0))
                         dice_metric_batch(y_pred=torch.unsqueeze(val_outputs_convert[0,...], dim=0), y=torch.unsqueeze(val_labels_convert[1,...], dim=0))
                         
@@ -194,11 +149,8 @@ class TrainLoop():
                     metric_values.append(metric)
                     metric_batch = dice_metric_batch.aggregate()
                     metric_batch_values_ch1.append(metric_batch[0])
-                    #metric_batch_values_ch1.append(metric_batch[1])
                    
                     print(f'metric: {metric}, metric_batch: {metric_batch}')
-    
-                    #writer.add_scalar("Metric/val", metric, epoch)
     
                     # reset the status for next validation round
                     dice_metric.reset()
@@ -222,8 +174,6 @@ class TrainLoop():
                         plt.savefig(odir_val_ims+'epoch0'+str(epoch)+'_val.png')
                     else:
                         plt.savefig(odir_val_ims+'epoch'+str(epoch)+'_val.png')
-                        
-                    #plt.show()
                     
                     if metric_batch[0] > best_metric:
                         best_metric = metric
@@ -249,7 +199,6 @@ class TrainLoop():
                         sw_batch_size = 1
                         train_outputs = sliding_window_inference(train_images, roi_size, sw_batch_size, model, mode='constant')
     
-                        #print(f'train_labels: {train_labels.shape}')
                         train_labels_convert = post_label(train_labels[0:1,...])
                         train_outputs_convert = post_pred(train_outputs)
                         
@@ -261,11 +210,8 @@ class TrainLoop():
                     metric_values_train.append(metric_train)
                     metric_batch_train = dice_metric_batch_train.aggregate()
                     metric_batch_values_ch1_train.append(metric_batch_train[0])
-                    #metric_batch_values_ch1.append(metric_batch[1])
                    
                     print(f'metric_train: {metric_train}, metric_batch_train: {metric_batch_train}')
-    
-                    #writer.add_scalar("Metric/val", metric, epoch)
     
                     # reset the status for next validation round
                     dice_metric_train.reset()
@@ -289,12 +235,7 @@ class TrainLoop():
                         plt.savefig(odir_val_ims+'epoch0'+str(epoch)+'_train.png')
                     else:
                         plt.savefig(odir_val_ims+'epoch'+str(epoch)+'_train.png')
-                    #plt.show()
     
-    
-    
-            #if (epoch + 1) % clear_interval == 0:
-            #    clear_output(wait=True)
     
         print(f"train completed, last_metric: {metric:.4f} at epoch: {epoch}")
         
@@ -321,16 +262,9 @@ class TrainLoop():
         plot_loss(metric_values_train, 'metric_values_train', index, odir, specs)
     
         
-        #metric_batch_values_ch0_detached = [x.detach().cpu() for x in metric_batch_values_ch0]
         metric_batch_values_ch1_detached = [x.detach().cpu() for x in metric_batch_values_ch1]
         metric_batch_values_ch1_detached_train = [x.detach().cpu() for x in metric_batch_values_ch1_train]
         
-        if False:
-            with open(odir+specs+'_metric_batch_values_ch0.txt','w') as h:
-                for line in metric_batch_values_ch0_detached:
-                    h.write(f"{line}\n")
-            plot_loss(metric_batch_values_ch0_detached, 'metric_batch_values_ch0', index, odir, specs)
-    
         with open(odir+specs+'_metric_batch_values_ch1.txt','w') as h:
             for line in metric_batch_values_ch1_detached:
                 h.write(f"{line}\n")
@@ -344,9 +278,6 @@ class TrainLoop():
         # keep record of which images were used for training and which images were used for testing
         with open(odir+specs+'0_model.txt','w') as g:
             g.write(f'{model}')
-    
-        #writer.flush()
-        #writer.close()
         
         return model
 

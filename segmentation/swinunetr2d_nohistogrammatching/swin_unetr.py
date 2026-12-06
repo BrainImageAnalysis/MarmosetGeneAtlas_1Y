@@ -9,6 +9,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Adapted from monai.networks.nets.swin_unetr: `patch_size` is an argument of SwinUNETR, and the
+# network uses the feature maps of the patch embedding and the first two Swin stages only.
+
 import itertools
 from typing import Optional, Sequence, Tuple, Type, Union
 
@@ -102,17 +105,14 @@ class SwinUNETR(nn.Module):
         super().__init__()
 
         img_size = ensure_tuple_rep(img_size, spatial_dims)
-        #patch_size = ensure_tuple_rep(2, spatial_dims)  # original
         patch_size = ensure_tuple_rep(patch_size, spatial_dims)
         window_size = ensure_tuple_rep(7, spatial_dims)
 
         if spatial_dims not in (2, 3):
             raise ValueError("spatial dimension should be 2 or 3.")
 
-        #print(f'img_size: {img_size}, patch_size: {patch_size}')
         for m, p in zip(img_size, patch_size):
-            for i in range(len(depths)+1):  # char this was 5
-                #print(f'i:{i}, m: {m}, p: {p}')
+            for i in range(len(depths)+1):
                 if m % np.power(p, i + 1) != 0:
                     raise ValueError("input image size (img_size) should be divisible by stage-wise image resolution.")
 
@@ -189,9 +189,8 @@ class SwinUNETR(nn.Module):
             res_block=True,
         )
 
-
-        #***************************************************#        
-        self.encoder10_char = UnetrBasicBlock(  # char
+        # bottleneck block on the deepest feature map returned by swinViT
+        self.encoder10_char = UnetrBasicBlock(
             spatial_dims=spatial_dims,
             in_channels=4 * feature_size,
             out_channels=4 * feature_size,
@@ -200,7 +199,6 @@ class SwinUNETR(nn.Module):
             norm_name=norm_name,
             res_block=True,
         )
-        #***************************************************# 
         
         self.encoder10 = UnetrBasicBlock(
             spatial_dims=spatial_dims,
@@ -212,24 +210,22 @@ class SwinUNETR(nn.Module):
             res_block=True,
         )
 
-        #  char check
         self.decoder5 = UnetrUpBlock(
             spatial_dims=spatial_dims,
             in_channels=16 * feature_size,
             out_channels=8 * feature_size,
             kernel_size=3,
-            upsample_kernel_size=2,  # (2,2,1)  char changed
+            upsample_kernel_size=2,
             norm_name=norm_name,
             res_block=True,
         )
 
-        #  char check
         self.decoder4 = UnetrUpBlock(
             spatial_dims=spatial_dims,
             in_channels=feature_size * 8,
             out_channels=feature_size * 4,
             kernel_size=3,
-            upsample_kernel_size=2,#(2,2,1),  # 2  char changed
+            upsample_kernel_size=2,
             norm_name=norm_name,
             res_block=True,
         )
@@ -318,43 +314,13 @@ class SwinUNETR(nn.Module):
     def forward(self, x_in):            
         hidden_states_out = self.swinViT(x_in, self.normalize)
         
-        # char
-        #print(f'hidden_states_out: {len(hidden_states_out), hidden_states_out[0].shape,hidden_states_out[1].shape,hidden_states_out[2].shape}')
-        
-        #print(f'enc0,   x_in: {x_in.shape}')  # char
         enc0 = self.encoder1(x_in)
-        #print(f'enc1,   hidden_states_out[0]: {hidden_states_out[0].shape}')  # char
         enc1 = self.encoder2(hidden_states_out[0])
-        #print(f'enc2,   hidden_states_out[1]: {hidden_states_out[1].shape}')  # char
-        #enc2 = self.encoder3(hidden_states_out[1])
-        
-        
-        if False:  # original, char
-            print(f'enc3,   hidden_states_out[2]: {hidden_states_out[2].shape}') 
-            enc3 = self.encoder4(hidden_states_out[2])
-            print(f'dec4,   hidden_states_out[4]: {hidden_states_out[4].shape}')
-            dec4 = self.encoder10(hidden_states_out[4])
-            print(f'dec3,   dec4: {dec4.shape}, hidden_states_out[3]: {hidden_states_out[3].shape}')
-            dec3 = self.decoder5(dec4, hidden_states_out[3]) 
-            print(f'dec2,   dec3: {dec3.shape}, enc3: {enc3.shape}') 
-            dec2 = self.decoder4(dec3, enc3)
-            print(f'dec1,   dec2: {dec2.shape}, enc2: {enc2.shape}')  
-            dec1 = self.decoder3(dec2, enc2)
-            print(f'dec0,   dec1: {dec1.shape}, enc1: {enc1.shape}')
-            dec0 = self.decoder2(dec1, enc1)
-            
-            print(f'out,   dec0: {dec0.shape}, enc0: {enc0.shape}')
-            out = self.decoder1(dec0, enc0)
-            logits = self.out(out)
         
         if True:
-            #print(f'dec2,   hidden_states_out[2]: {hidden_states_out[2].shape}')  # char
-            dec2 = self.encoder10_char(hidden_states_out[2])  # char
-            #print(f'dec1,   dec3: {dec2.shape}, hidden_states_out[1]: {hidden_states_out[1].shape}')  # char
+            dec2 = self.encoder10_char(hidden_states_out[2])
             dec1 = self.decoder3(dec2, hidden_states_out[1])
-            #print(f'dec0,   dec1: {dec1.shape}, enc1: {enc1.shape}')  
             dec0 = self.decoder2(dec1, enc1)
-            #print(f'out,   dec1: {dec1.shape}, enc1: {enc1.shape}')  
             out = self.decoder1(dec0, enc0)
             logits = self.out(out)
         
@@ -374,7 +340,6 @@ def window_partition(x, window_size):
     x_shape = x.size()
     if len(x_shape) == 5:
         b, d, h, w, c = x_shape
-        #print('b {}, d {}, h {}, w {}, c {}'.format(b,d,h,w,c))
         x = x.view(
             b,
             d // window_size[0],
@@ -840,7 +805,6 @@ def compute_mask(dims, window_size, shift_size, device):
                 img_mask[:, h, w, :] = cnt
                 cnt += 1
 
-    #print(f'img_mask: {img_mask.shape}, window_size {window_size}')  # char
     mask_windows = window_partition(img_mask, window_size)
     mask_windows = mask_windows.squeeze(-1)
     attn_mask = mask_windows.unsqueeze(1) - mask_windows.unsqueeze(2)
@@ -962,7 +926,6 @@ class SwinTransformer(nn.Module):
         in_chans: int,
         embed_dim: int,
         window_size: Sequence[int],
-        #patch_size: Sequence[int],  # char
         patch_size: Union[Sequence[int], int],
         depths: Sequence[int],
         num_heads: Sequence[int],
@@ -1067,8 +1030,4 @@ class SwinTransformer(nn.Module):
         x1_out = self.proj_out(x1, normalize)
         x2 = self.layers2[0](x1.contiguous())
         x2_out = self.proj_out(x2, normalize)
-        #x3 = self.layers3[0](x2.contiguous())  # char
-        #x3_out = self.proj_out(x3, normalize)  # char
-        #x4 = self.layers4[0](x3.contiguous())  # char
-        #x4_out = self.proj_out(x4, normalize)  # char
-        return [x0_out, x1_out, x2_out]#, x3_out, x4_out]  # char
+        return [x0_out, x1_out, x2_out]

@@ -1,7 +1,7 @@
 """Shared helpers for the AuA1 analyses (patches 3922 = animal 724, 3851 = animal 725) on the direct Visium -> BMCR
 registrations (tobmcr_2026_similarity = main text, tobmcr_2026_affine = supplementary).
 
-Spot positions in BMCR come from 10_tobmcr_quick.py (outputs/bmcr/<patch>/spots_bmcr_tobmcr2026_<reg>.csv).
+Spot positions in BMCR come from 10_tobmcr_quick.py (outputs/bmcr/<patch>/spots_bmcr_<reg>.csv).
 This module provides:
   * visium(patch)            in-tissue spots, log-normalised expression and the spot smoother (sigma 100 um)
   * spots_bmcr(patch, reg)   BMCR voxel coordinates of each spot
@@ -52,7 +52,7 @@ def visium(patch):
 
 
 def spots_bmcr(patch, reg):
-    return pd.read_csv(f'{v.OUT}/bmcr/{patch}/spots_bmcr_tobmcr2026_{reg}.csv', index_col=0)
+    return pd.read_csv(f'{v.OUT}/bmcr/{patch}/spots_bmcr_{reg}.csv', index_col=0)
 
 
 def _cache_file(patch, reg):
@@ -63,7 +63,7 @@ def build_ish_cache(force=False):
     """Read every bmcr_map once and sample it at the spots of all patch x registration sets (trilinear; NaN outside
     the volume). Saves one .npz per set: ids (ISH stack names), barcodes, Y (spots x stacks, float32)."""
     sets = [(p, r) for p in PATCHES for r in REGS]
-    spot_file = lambda p, r: f'{v.OUT}/bmcr/{p}/spots_bmcr_tobmcr2026_{r}.csv'
+    spot_file = lambda p, r: f'{v.OUT}/bmcr/{p}/spots_bmcr_{r}.csv'
     fresh = all(os.path.exists(_cache_file(p, r)) and
                 os.path.getmtime(_cache_file(p, r)) >= os.path.getmtime(spot_file(p, r)) for p, r in sets)
     if not force and fresh:            # cache exists and is newer than every spot-position file

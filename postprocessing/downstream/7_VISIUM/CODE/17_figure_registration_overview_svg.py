@@ -2,7 +2,7 @@
 
 usage: python 17_figure_registration_overview_svg.py [--reg similarity]
 
-Layout, as in the top row of the original figure_visium_clusters_vs_ish.png:
+Layout:
   a  Visium section on its H&E image, all clusters coloured. The seven clusters of the main figure use the same
      colours as their rows there (vq_aua1.cluster_colour by published number); the three clusters not shown in the
      main figure (no published number to map to) get the remaining tab10 colours (brown, dark gray, olive); the
@@ -11,8 +11,7 @@ Layout, as in the top row of the original figure_visium_clusters_vs_ish.png:
      of the Slicer landmark registration), slice at the median BMCR y of the registered spots. The rectangle marks the
      area enlarged in c.
   c  The registered Visium spots on that section, with the landmark pairs: BMCR landmarks (+) and the Visium landmarks
-     mapped through the registration (x), joined by a line (residual). Same idea as the left subplot of the old
-     registration_accuracy.png, now on the BMCR backlit reference.
+     mapped through the registration (x), joined by a line (residual).
 Display orientation of b and c: np.rot90(vol[x, y, z]) as in the main figure (no mirroring needed for 3922).
 Width: exactly that of figures/aua1/fig_main_visium_ish_3922_724_AuA1_similarity.svg (read from the file), so the two
 can be stacked. Arial 6-8 pt as editable <text> (no per-letter spans), line widths 0.5-1.5 pt, labels only (the

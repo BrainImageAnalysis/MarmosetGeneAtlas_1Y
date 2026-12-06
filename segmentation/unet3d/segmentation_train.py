@@ -78,7 +78,6 @@ from torch.utils.tensorboard import SummaryWriter
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, Dataset, random_split, Subset
 from torch.utils.tensorboard import SummaryWriter
-#import torchvision.transforms.functional as tf
 import torchvision.transforms as transforms
 import torchvision
 
@@ -92,7 +91,6 @@ import ants
 from IPython.display import clear_output
 
 import matplotlib.pyplot as plt
-#plt.rcParams["figure.figsize"] = (7,12)
 plt.rcParams["figure.figsize"] = plt.rcParamsDefault["figure.figsize"]
 
 #%%
@@ -110,7 +108,6 @@ from train_loop import TrainLoop
 
 
 #%%
-#torch.manual_seed(42)
 print('**********************************************************************')
 print_config()
 print(torch.__version__)
@@ -148,24 +145,17 @@ def main():
     
     # 4 apply preprocessing and transforms, get datasets and dataloaders
     print('in 4 preprocessing -----------------------------------------------')
-    train_loaders, val_loaders = make_datasets_dataloaders(train_images, train_labels, args.troubleshoot_flag, nsplits=5)  # , test_loader
+    train_loaders, val_loaders = make_datasets_dataloaders(train_images, train_labels, args.troubleshoot_flag, nsplits=5)
     
     # 5 run training loop
     print('in 5 training loop -----------------------------------------------')
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")    
-    #TrainLoop(train_loaders, val_loaders, device, max_epochs=300).trainer(1)  # to only run 1 fold
     TrainLoop(train_loaders, val_loaders, device, max_epochs=300).run_loop()
-
-    # 6 save meta text, such as images used for train/test, model architecture, etc.
-    #print('in 6 save meta text ----------------------------------------------')
-    #save_meta_txt(train_images, test_images, models[0], augm_transforms)
     
 # 0    
 def create_argparser():
-    #defaults = dict()
     parser = argparse.ArgumentParser()
-    parser.add_argument('-f', '--troubleshoot_flag', action=argparse.BooleanOptionalAction)  # action='store_true'
-    #add_dict_to_argparser(parser, defaults)
+    parser.add_argument('-f', '--troubleshoot_flag', action=argparse.BooleanOptionalAction)
     return parser
 
 

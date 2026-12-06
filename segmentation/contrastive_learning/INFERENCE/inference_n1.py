@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Created on Tue Sep 10 19:39:19 2024
-
-@author: charissa
-"""
 import logging
 import os
 import sys
@@ -42,7 +37,6 @@ from IPython.display import clear_output
 
 import matplotlib.pyplot as plt
 plt.rcParams["figure.figsize"] = (10,6)
-#plt.rcParams["figure.figsize"] = plt.rcParamsDefault["figure.figsize"]
 
 from numpy.lib import recfunctions as rfn
 #%%
@@ -62,7 +56,6 @@ mid_ls[4], len(mid_ls)
 # prepare files for inference:
 inf_idir_ls = []    
 for mid in mid_ls:
-#for mid in ['R00_0329','R04_0369','R08_0383','R08_0384','R08_0390','R08_0447','R08_0450','R08_0451','R08_0452','R08_0465','R08_0466','R08_0469','R08_0472','R08_0475','R08_0478','R08_0479','R08_0513','R08_0514','R08_0585','R08_0589','R08_0614','R08_0678','R08_0680','R08_0681','R08_0686','R08_0687',]:
     test_im_root = '/disk/charissa/ISH_reg_pipeline/data/'+mid+'/out/'
     dir_ls = sorted([os.path.join(test_im_root, x) + '/3/rgb/' for x in os.listdir(test_im_root) if '_gene' in x])
     inf_idir_ls.extend(dir_ls)
@@ -86,7 +79,7 @@ def convbnrelu2_T(in_channels, out_channels):
     )
 
 class unet_encoder(nn.Module):
-    def __init__(self, in_channels=3, out_channels=1, init_features=16):  #64
+    def __init__(self, in_channels=3, out_channels=1, init_features=16):
         super(unet_encoder, self).__init__()
         
         self.in_channels = in_channels
@@ -94,9 +87,9 @@ class unet_encoder(nn.Module):
         self.init_features = init_features
         
         self.conv_down1 = convbnrelu2(in_channels, init_features)
-        self.maxpool1 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right    
+        self.maxpool1 = nn.MaxPool2d(kernel_size=2, stride=2)
         self.conv_down2 = convbnrelu2(init_features, init_features*2)
-        self.maxpool2 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right    
+        self.maxpool2 = nn.MaxPool2d(kernel_size=2, stride=2)
         
         self.bottleneck = convbnrelu2(init_features*2, init_features*4)  #fc per channel, kernel size=1, reduces params
     
@@ -106,23 +99,19 @@ class unet_encoder(nn.Module):
         enc2 = self.conv_down2(self.maxpool1(enc1))
         bottleneck = self.bottleneck(self.maxpool2(enc2))
         
-        return bottleneck#, enc_list
+        return bottleneck
 
 class unet_decoder(nn.Module):
-    def __init__(self, init_features=16, out_channels=1):  #64
+    def __init__(self, init_features=16, out_channels=1):
         super(unet_decoder, self).__init__()
     
-        #self.convT2 = nn.ConvTranspose2d(init_features*4, init_features*2, kernel_size=2, stride=2, bias=True)
         self.convT2 = convbnrelu2_T(init_features*4, init_features*2)
         self.conv_up2 = convbnrelu2(init_features*2, init_features*2)
         
         
-        #self.convT1 = nn.ConvTranspose2d(init_features*2, init_features, kernel_size=2, stride=2, bias=True)
         self.convT1 = convbnrelu2_T(init_features*2, init_features)
         self.conv_up1 = convbnrelu2(init_features, init_features)   
         
-        #init_features =16
-        #out_channels=1
         self.final_layer = nn.Conv2d(init_features, out_channels, kernel_size=1)
 
     def forward(self, bottleneck):
@@ -138,8 +127,7 @@ class unet_decoder(nn.Module):
         
         return(out)
 
-#%% class SegModel(pl.LightningModule):  lsup + lcontr
-#from pytorch_lightning.trainer.supporters import CombinedLoader
+#%% class SegModel(nn.Module):  lsup + lcontr
 from IPython.display import clear_output
 
 class SegModel(nn.Module):
@@ -152,18 +140,16 @@ class SegModel(nn.Module):
         self.bottleneck_w = 24
         self.bottleneck_h = 24
     
-        self.encoder = unet_encoder(in_channels=3, out_channels=1, init_features=16)  #64
-        self.decoder = unet_decoder(init_features=16, out_channels=1)  #64
+        self.encoder = unet_encoder(in_channels=3, out_channels=1, init_features=16)
+        self.decoder = unet_decoder(init_features=16, out_channels=1)
 
     
     def forward(self, x):        
         bottleneck = self.encoder(x)
         preds = self.decoder(bottleneck)
-        #print(f'bottleneck: {bottleneck.shape}, preds: {preds.shape}')
         return (bottleneck, preds)
 #%%  LOAD ALL MODELS
 run_dir = '/home/username/shimogori/shimogori_adult/segmentation/contrastive_learning/OUTPUTS/models/20240617_nopretrain_reweighted1/'
-#run_dir = '/home/username/shimogori/shimogori_adult/segmentation/contrastive_learning/OUTPUTS/models/20240617_nopretrain_reweighted2/'
 
 models_f = sorted(glob.glob(run_dir+'*_best_statedict.pt'))
 len(models_f), models_f
@@ -172,7 +158,6 @@ len(models_f), models_f
 pth_dict = dict()
 for f in range(len(models_f)):  # for each model
     
-    #pth = torch.load(models_f[f])
     pth = torch.load(models_f[f], map_location=torch.device('cpu'))
     
     identifier = models_f[f].split('/')[-1]
@@ -189,11 +174,9 @@ ttt = transforms.ToTensor()
 odir = '/disk/charissa/ISH_reg_pipeline/segs2024/'
 
 for i in range(189,len(inf_idir_ls)):
-    #i=-1
     f = sorted(glob.glob(inf_idir_ls[i]+'*imgRGB*.nii.gz'))
     
     for z in range(len(f)):
-        #z = 60
         og_nibo = nib.load(f[z])
         im = np.asanyarray(og_nibo.dataobj)
         im = rfn.structured_to_unstructured(im)
@@ -220,10 +203,9 @@ for i in range(189,len(inf_idir_ls)):
             opath_root = odir+sub1_name+'/'+sub2_name+'/'
             os.makedirs(opath_root, exist_ok=True)
             
-            #print(f'opath_root: {opath_root}')
             ################################
             
-            _,pred = model(im)#sliding_window_inference(im, roi_size=800, sw_batch_size=1, predictor=model)
+            _,pred = model(im)
             pred = torch.sigmoid(pred)
         
         

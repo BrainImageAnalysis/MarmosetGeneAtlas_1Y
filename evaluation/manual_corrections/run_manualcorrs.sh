@@ -1,6 +1,6 @@
 #!/bin/bash
 # Full rerun (2D states 0,1,3 + channels -> segmentation -> BMCR) of IDH3A (R08_0678/10_gene) and ATP2C1 (R08_0678/04_gene)
-# for one input variant, to compare registration with vs without the manual slice corrections (2026-11-20).
+# for one input variant, to compare registration with vs without the manual slice corrections.
 #   nomanualcorrs   = every hand-edited slice rebuilt from its original PNG (input_fixes_nomanualcorrs.csv)
 #   withmanualcorrs = exact copy of ISH_reg_pipeline_data (the published input, edits kept; input_fixes_none.csv)
 # Usage (from this folder, shimogori env active):  bash run_manualcorrs.sh nomanualcorrs 16
@@ -8,7 +8,7 @@
 set -u
 V=$1; JOBS=${2:-16}
 cd "$(dirname "$0")"
-export SHIMO_RERUN_ROOT=$HOME/projects_mnt/ISH_reg_pipeline_rerun2026_noslurm/rerun2026_noslurm_$V/
+export SHIMO_RERUN_ROOT=$HOME/projects_mnt/ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_$V/
 R=$SHIMO_RERUN_ROOT; MID=R08_0678
 LOG=run_manualcorrs_${V}_$(date +%Y%m%d).log
 for C in 10_gene 04_gene; do

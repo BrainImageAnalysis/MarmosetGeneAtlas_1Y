@@ -1,15 +1,16 @@
 """Combined supplementary figure of the two STPT300 parcellations (fig:cge_parcellation), A4-sized.
 
-Replaces the two stacked PNGs supp_parcellation_anat_stpt300.png / supp_parcellation_stpt300.png with one figure:
+One figure with the content of supp_parcellation_anat_stpt300.png and supp_parcellation_stpt300.png:
   a = anat_stpt300 (299 parcels, region boundaries respected; primary)
   b = stpt300      (300 parcels, k-means on the whole mask; comparison)
-Rows: sagittal, coronal, horizontal; the same four slice positions in a and b (same as the previous figures:
-10th–90th percentile of the anat_stpt300 parcels along each axis). Anterior is on the left in sagittal views.
+Rows: sagittal, coronal, horizontal; the same four slice positions in a and b (evenly spaced between the
+10th and 90th percentile of the anat_stpt300 parcels along each axis). Anterior is on the left in sagittal views.
 Parcels are coloured by greedy graph colouring of their 3D adjacency, so touching parcels never share a colour;
 white lines mark STPT atlas region boundaries.
 Width 180 mm; Arial-compatible (Arimo/Liberation Sans) text at 6–8 pt, kept as editable SVG text.
-Inputs are read only. Output: VIS/REVISION2026_v3_onestack/parcellation_checks/supp_parcellation_combined.{svg,pdf,png}
-and a copy of the PNG/PDF in VIS/FOR_MANUSCRIPT (new names; nothing is overwritten).
+Inputs are read only (anat_stpt300, its cache and NIfTI copy: OUTPUTS/fullvox_ninit5).
+Output: VIS/onestack/parcellation_checks/supp_parcellation_combined.{svg,pdf,png}
+and a copy of each in VIS/FOR_MANUSCRIPT (an existing file is not overwritten).
 """
 import os
 import shutil
@@ -25,11 +26,11 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
-OUTV2 = f'{ROOT}/OUTPUTS/REVISION2026_v2_fullvox_ninit5'
+RESDIR = f'{ROOT}/OUTPUTS/fullvox_ninit5'
 SEG = os.path.normpath(f'{ROOT}/../DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz')
-SRC = {'anat_stpt300': f'{OUTV2}/parcellations/anat_stpt300/parcellation.npy',
+SRC = {'anat_stpt300': f'{RESDIR}/parcellations/anat_stpt300/parcellation.npy',
        'stpt300': f'{ROOT}/OUTPUTS/OUTPUTS_2024-2/stpt_300/0stpt_w_added_kmeans_regions_300.pt'}
-OUTDIR = f'{ROOT}/VIS/REVISION2026_v3_onestack/parcellation_checks'
+OUTDIR = f'{ROOT}/VIS/onestack/parcellation_checks'
 MSDIR = f'{ROOT}/VIS/FOR_MANUSCRIPT'
 STEM = 'supp_parcellation_combined'
 MM = 1 / 25.4
@@ -48,10 +49,10 @@ def load(name):
         a = torch.load(p, weights_only=False)
         a = a.numpy() if hasattr(a, 'numpy') else np.asarray(a)
     a = np.squeeze(a).astype(np.int64)                     # left hemisphere, AP cropped 93:318 -> (128, 225, 230)
-    used = np.load(f'{OUTV2}/cache/{name}.npz', allow_pickle=True)['labels']   # parcels actually analysed
+    used = np.load(f'{RESDIR}/cache/{name}.npz', allow_pickle=True)['labels']   # parcels actually analysed
     a = np.where(np.isin(a, used), a, 0)
-    # cross-check against the published NIfTI copy of the same parcellation
-    nii = np.asarray(nib.load(f'{OUTV2}/parcellations/nifti/{name}.nii.gz').dataobj)[:128, 93:318, :].astype(np.int64)
+    # cross-check against the NIfTI copy of the same parcellation (export_parcellations_nifti.py)
+    nii = np.asarray(nib.load(f'{RESDIR}/parcellations/nifti/{name}.nii.gz').dataobj)[:128, 93:318, :].astype(np.int64)
     assert a.shape == (128, 225, 230) and np.array_equal(a > 0, np.isin(nii, used)), name
     return a, len(used)
 

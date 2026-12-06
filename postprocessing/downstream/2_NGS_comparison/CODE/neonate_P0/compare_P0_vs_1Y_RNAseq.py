@@ -11,7 +11,7 @@ Gene sets: (1) the 221 ISH genes from the main analysis; (2) sensitivity: all ge
 regional mean >= 1 in at least one region in both ages (unique gene names only).
 Gene-panel bootstrap (B=2000) resamples genes; it is conditional on these samples,
 not a biological-replicate CI.
-Output: analysis_2026-11-18_ngs_crym_tracer/runs/2026-11-26_P0_vs_1Y_RNAseq (refuses to overwrite).
+Output: analysis_2026-11-18_ngs_crym_tracer/runs/P0_vs_1Y_RNAseq (refuses to overwrite).
 """
 from pathlib import Path
 import json
@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 NGS = HERE.parents[1]
 DOWN = NGS.parent
 BASE = DOWN / 'analysis_2026-11-18_ngs_crym_tracer'
-OUT = BASE / 'runs/2026-11-26_P0_vs_1Y_RNAseq'
+OUT = BASE / 'runs/P0_vs_1Y_RNAseq'
 MANIFEST = BASE / 'runs/2026-11-20_corrected_R3/ngs/tables/gene_manifest.csv'
 SOURCES = {'P0': (NGS / 'DATA/170407_CM_P0_samples.csv', ('s1', 's2', 's3', 's4')),
            '1Y': (NGS / 'DATA/170407_CM_1Y_2026.csv', ('8F', '9F', '10F'))}

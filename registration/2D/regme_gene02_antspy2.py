@@ -14,16 +14,6 @@ ants.apply_transforms = myapply
 
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
 
-    if False:
-        MOVE = ants.image_read(MOVE_N)
-        FIXED = ants.image_read(FIXED_N)
-        BL0 = ants.image_read(BL0_N)
-        BL2 = ants.image_read(BL2_N)
-        CMPFIL = ants.image_read(CMPFIL_N)
-    
-        FIXED_T = FIXED.new_image_like((FIXED.max()-FIXED.numpy()))
-        MOVE_T = FIXED.new_image_like((MOVE.max()-MOVE.numpy()))
-    
     if True:
         move_ = nib.load(MOVE_N).get_fdata()
         fixed_ = nib.load(FIXED_N).get_fdata()
@@ -46,12 +36,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
                                          BL0=BL0, BL2=BL2,CMPFIL=CMPFIL,
                                          outprefix=POSTTRAFO, 
                                          write_composite_transform=1, verbose=True)
-    if False:        
-        reg_cmp_2_bl_2 = ants.registration(fixed=FIXED_T, moving=MOVE_T, type_of_transform='ish_state1',
-                                         initial_transform = PRETRAFO,
-                                         BL0=BL0, BL2=BL2,CMPFIL=CMPFIL,
-                                         outprefix=POSTTRAFO, 
-                                         write_composite_transform=1, verbose=True)
     
     print('reg_cmp_2_bl_2', 'done')
     
@@ -64,8 +48,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
                                   verbose=False)
 
     ants.image_write(warped2, OUT)
-    
-    #bl_ants.plot(overlay=warped2, overlay_alpha=0.3)
 
     print('saved:',OUT)
     

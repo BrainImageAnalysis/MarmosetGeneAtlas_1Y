@@ -1,22 +1,19 @@
 #!/usr/bin/env python
 """
 Coronal-section figures: marmoset A map, marmoset B map and their overlay, side by side, at three coronal
-levels per gene pair. Writes only to figures/coronal_sections_v3/; it never touches other figures.
+levels per gene pair. Writes only to figures/coronal_sections/.
 
-v3 (2026-11-24): cdh2 added as the bottom row; maps with a curated QC flag (revision2026/map_qc/map_qc_notes.tsv,
-status 'caution') get the issue written after their series id (e.g. "472-8; tissue-processing artefacts").
-Main figure = the pairs without a flagged map, then cdh2. Only CALCR is excluded. v2 output is left as is.
+CALCR is excluded. Maps with a curated QC flag (revision2026/map_qc/map_qc_notes.tsv, status 'caution') get the
+issue written after their map id (e.g. "472-8; tissue-processing artefacts"). In the combined figures the
+anterior section is on the left and the pairs with a flagged map are the bottom rows. Gene names are lower-case
+italic; all text is Liberation Sans (metric-compatible with Arial), 6–8 pt, kept as editable text in PDF
+(TrueType, pdf.fonttype 42) and SVG (svg.fonttype none).
 
-v2 (2026-11-23): anterior section on the left; CALCR and CDH2 excluded; gene names lower-case italic;
-all text Liberation Sans (metric-compatible with Arial), 6–8 pt, kept as editable text in PDF
-(TrueType, pdf.fonttype 42) and SVG (svg.fonttype none). v1 output (figures/coronal_sections/) is left as is.
-
-  figures/coronal_sections_v2/S_coronal.(pdf|svg|png)               cacng7, cerk, cplx3, grin2a, kcnq5
-                                                                    (L/R >= 0.3 pairs minus CALCR, CDH2)
-  figures/coronal_sections_v2/S_coronal_incl_cdh8_iapp.(pdf|svg|png) the same plus the cdh8 and iapp pairs
-  figures/coronal_sections_v2/pairs/<gene>.(pdf|svg|png)            one pair: rows = sections (anterior on
-                                                                    top), columns = marmoset A | B | overlay
-  figures/coronal_sections_v2/coronal_slices_used.csv
+  figures/coronal_sections/S_coronal.(pdf|svg|png)                the pairs without a flagged map, then cdh2
+  figures/coronal_sections/S_coronal_incl_cdh8_iapp.(pdf|svg|png) the same plus the cdh8 and iapp pairs
+  figures/coronal_sections/pairs/<gene>.(pdf|svg|png)             one pair: rows = sections (anterior on
+                                                                  top), columns = marmoset A | B | overlay
+  figures/coronal_sections/coronal_slices_used.csv                the coronal slices shown for each pair
 
 All panels show the maps binarised at p >= 0.5 (same as the overlay and the Dice), so the overlay is
 exactly the union of the two single-animal panels: magenta = marmoset A, green = marmoset B, white = both.
@@ -40,7 +37,7 @@ plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Liberatio
                      'pdf.fonttype': 42, 'ps.fonttype': 42, 'svg.fonttype': 'none'})
 
 OUT = base.OUT_DEFAULT
-FIG = os.path.join(os.path.dirname(OUT), 'figures', 'coronal_sections_v3')
+FIG = os.path.join(os.path.dirname(OUT), 'figures', 'coronal_sections')
 LR_MIN = 0.3
 EXCLUDE = {'CALCR'}
 BOTTOM = ['CDH2', 'CDH8', 'IAPP']      # pairs with a flagged map, shown below the clean pairs in this order

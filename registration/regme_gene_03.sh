@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/

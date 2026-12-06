@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/
@@ -39,28 +33,6 @@ echo "FIL: " $FIL
 echo "POSTTRAFO:" $POSTTRAFO
 echo "PRETRAFO:" $PRETRAFO
 MOVE=$BL1
-
-
-if false; then
-
-
-
-     ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=10 \
-                /disk/soft//ANTS/bin/antsRegistration -d 2 -v 1  \
-                --float 1 \
-                --write-composite-transform 1 \
-                  --initial-moving-transform $PRETRAFO \
-                -o [$POSTTRAFO] \
-                --transform SyN[ 0.05,3,0 ] \
-                -m Mattes[$FIL,$MOVE,1] \
-                -m Mattes[$BL0,$MOVE,1] \
-                -m Mattes[$BL2,$MOVE,1] \
-                -c [500x250x200x100, 1.e-8, 20] \
-                -s 1x1x1x1\
-                -f 16x8x4x2
-
- 
-fi
 
 
 if true; then

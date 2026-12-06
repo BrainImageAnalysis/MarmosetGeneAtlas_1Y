@@ -13,7 +13,6 @@ import pandas as pd
 import itertools
 import sys
 
-#from ants import apply_transforms
 from ants import apply_transforms_to_points
 from ants import utils
 from ants.core import ants_image as iio
@@ -230,10 +229,6 @@ def myreg(
         processed_args = utils._int_antsProcessArguments(fixed)
         libfn = utils.get_lib_fn("antsRegistration")
         reg_exit = libfn(processed_args)
-        #if (reg_exit != 0):
-        #    raise RuntimeError(f"Registration failed with error code {reg_exit}")
-        #else:
-        #    return 0
 
     
     if not (isinstance(fixed, iio.ANTsImage) and isinstance(moving, iio.ANTsImage)):
@@ -259,8 +254,8 @@ def myreg(
 
     myiterations = aff_iterations
     args = [fixed, moving, type_of_transform, outprefix]
-    myf_aff = "6x4x2x1"  # old fixed params
-    mys_aff = "3x2x1x0"  # old fixed params
+    myf_aff = "6x4x2x1"
+    mys_aff = "3x2x1x0"
     if (
         type(aff_shrink_factors) is int
         or type(aff_smoothing_sigmas) is int
@@ -323,7 +318,7 @@ def myreg(
     mysyn = "SyN[%f,%f,%f]" % (grad_step, flow_sigma, total_sigma)
     if type_of_transform == "Elastic":
         mysyn = "GaussianDisplacementField[%f,%f,%f]" % (grad_step, flow_sigma, total_sigma)
-    itlen = len(reg_iterations)  # NEED TO CHECK THIS
+    itlen = len(reg_iterations)
     if itlen == 0:
         smoothingsigmas = 0
         shrinkfactors = 1
@@ -331,7 +326,7 @@ def myreg(
     else:
         smoothingsigmas = np.arange(0, itlen)[::-1].astype(
             "float32"
-        )  # NEED TO CHECK THIS
+        )
         shrinkfactors = 2 ** smoothingsigmas
         shrinkfactors = shrinkfactors.astype("int")
         smoothingsigmas = "x".join([str(ss)[0] for ss in smoothingsigmas])
@@ -393,20 +388,9 @@ def myreg(
     }
     ttexists = type_of_transform in allowable_tx
 
-    # Perform checking of antsRegistrationSyN transforms later
-    #if not "antsRegistrationSyN" in type_of_transform and not ttexists:
-    #    raise ValueError("`type_of_transform` does not exist")
-
     initx = initial_transform
-    # if isinstance(initx, ANTsTransform):
-    # tempTXfilename = tempfile( fileext = '.mat' )
-    # initx = invertAntsrTransform( initialTransform )
-    # initx = invertAntsrTransform( initx )
-    # writeAntsrTransform( initx, tempTXfilename )
-    # initx = tempTXfilename
     moving = moving.clone("float")
     fixed = fixed.clone("float")
-    # NOTE: this may be better for general purpose applications: TBD
 
     warpedfixout = moving.clone()
     warpedmovout = fixed.clone()
@@ -1098,7 +1082,6 @@ def myreg(
         args = [
             "-d",
             str(fixed.dimension),
-            # '-r', initx,
             "-m",
             "%s[%s,%s,1,%s]" % (syn_metric, f, m, syn_sampling),
             "-t",
@@ -1133,7 +1116,6 @@ def myreg(
         args = [
             "-d",
             str(fixed.dimension),
-            # '-r', initx,
             "-m",
             "demons[%s,%s,0.5,0]" % (f, m),
             "-m",
@@ -1185,7 +1167,6 @@ def myreg(
             "-z",
             "1",
             "-o",
-            #outprefix,
             "[%s,%s,%s]" % (outprefix, wmo, wfo),
         ]
         if maskopt is not None:
@@ -1206,7 +1187,7 @@ def myreg(
             "--write-composite-transform",
             "1",
             "-r",
-            initx,#"[%s,%s,1]" % (f, m),  
+            initx,
             "-m",
             "Mattes[%s,%s,1]" % (f, m),
             "-t",
@@ -1220,7 +1201,6 @@ def myreg(
             "-z",
             "1",
             "-o",
-            #outprefix,
             "[%s,%s,%s]" % (outprefix, wmo, wfo),
         ]
         if maskopt is not None:
@@ -1290,7 +1270,7 @@ def myreg(
             "-m",
             "Mattes[%s,%s,0.25]" % (BL2, m),
             "-t",
-            "%s[0.05,3,0]" % ('SyN'), #"SyN[0.05,3,0]",
+            "%s[0.05,3,0]" % ('SyN'),
             "-c",
             "[1000x1000x1000x200x100, 1.e-50, 500]",
             "-s",
@@ -1337,7 +1317,6 @@ def myreg(
             "-z",
             "1",
             "-o",
-            #outprefix,
             "[%s,%s,%s]" % (outprefix, wmo, wfo),
         ]
         if maskopt is not None:
@@ -1408,7 +1387,7 @@ def myreg(
             "-m",
             "Mattes[%s,%s,0.25]" % (BL2, m),
             "-t",
-            "%s[0.05,3,0]" % ('SyN'), #"SyN[0.05,3,0]",
+            "%s[0.05,3,0]" % ('SyN'),
             "-c",
             "[1000x1000x1000x500, 1.e-50, 500]",
             "-s",
@@ -1448,7 +1427,7 @@ def myreg(
             "-m",
             "Mattes[%s,%s,0.5]" % (BL2, m),
             "-t",
-            "%s[0.05,3,0]" % ('SyN'), #"SyN[0.05,3,0]",
+            "%s[0.05,3,0]" % ('SyN'),
             "-c",
             "[1000x1000x1000, 1.e-50, 500]",
             "-s",
@@ -1479,7 +1458,7 @@ def myreg(
             "--float",
             "1",              
             "-r",
-            "[%s,%s,0]" % (f, m),  #initx,#
+            "[%s,%s,0]" % (f, m),
             "--write-composite-transform",
             "1",
             "-t",
@@ -1493,7 +1472,7 @@ def myreg(
             "-f",
             "16x8x4",
             "-t",
-            "%s[0.25,3,0]" % ('SyN'),   #  "%s[0.25,0.5,0]" % ('SyN'),
+            "%s[0.25,3,0]" % ('SyN'),
             "-m",
             "CC[%s,%s,1]" % (f, m),
             "-c",
@@ -1777,13 +1756,10 @@ def myreg(
     if verbose:
         print("antsRegistration " + ' '.join(processed_args))
     reg_exit = libfn(processed_args)
-    #if (reg_exit != 0):
-    #    raise RuntimeError(f"Registration failed with error code {reg_exit}")
     afffns = glob.glob(outprefix + "*" + "[0-9]GenericAffine.mat")
     fwarpfns = glob.glob(outprefix + "*" + "[0-9]Warp.nii.gz")
     iwarpfns = glob.glob(outprefix + "*" + "[0-9]InverseWarp.nii.gz")
     vfieldfns = glob.glob(outprefix + "*" + "[0-9]VelocityField.nii.gz")
-    # print(afffns, fwarpfns, iwarpfns)
     if len(afffns) == 0:
         afffns = ""
     if len(fwarpfns) == 0:
@@ -1899,7 +1875,6 @@ def motion_correction(
         fixed = utils.slice_image(image, axis=idim - 1, idx=0) * 0
         for k in range(nTimePoints):
             temp = utils.slice_image(image, axis=idim - 1, idx=k)
-            #fixed = fixed + utils.iMath(temp,"Normalize") * wt  # char
     if mask is None:
         mask = utils.get_mask(fixed)
     FD = np.zeros(nTimePoints)
@@ -1934,7 +1909,6 @@ def motion_correction(
             counter = counter + 10
             print(mycount, end="%.", flush=True)
         temp = utils.slice_image(image, axis=idim - 1, idx=k)
-        #temp = utils.iMath(temp, "Normalize")  # char
         if temp.numpy().var() > 0:
             if outprefix != "":
                 outprefixloc = outprefix + "_" + str.zfill( str(k), 5 ) + "_"

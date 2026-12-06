@@ -16,13 +16,6 @@ ants.apply_transforms = myapply
 
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
     
-    if False:
-        MOVE = ants.image_read(MOVE_N)
-        FIXED = ants.image_read(FIXED_N)
-        BL0 = ants.image_read(BL0_N)
-        BL2 = ants.image_read(BL2_N)
-        BLFIL = ants.image_read(BLFIL_N)
-    
     if True:
         MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
         FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
@@ -30,13 +23,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
         BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
         BLFIL = ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1))
 
-    
-    if False:
-        MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1)), 'Normalize')
-        FIXED = ants.iMath(ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.)), 'Normalize')
-        BL0 = ants.iMath(ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1)), 'Normalize')
-        BL2 = ants.iMath(ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.)), 'Normalize')
-        BLFIL = ants.iMath(ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1)), 'Normalize')
     
     reg_bl_2_3 = ants.registration(fixed=FIXED, moving=MOVE, type_of_transform='ish_2d_bl_2_3',
                                          initial_transform=PRETRAFO,
@@ -51,8 +37,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
                                     interpolator='linear',
                                     defaultvalue=1,
                                     verbose=True)
-
-    #bl_ants.plot(overlay=warped3, overlay_alpha=0.3)
 
     ants.image_write(warped3, OUT)
 

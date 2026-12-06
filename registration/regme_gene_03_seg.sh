@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/
@@ -57,8 +51,6 @@ if true; then
         
 fi
 
-
-#-t ${POSTTRAFO}Composite.h5 --default-value 1
 
 ### antsRegistration, from manpages ###
 # --float  Use 'float' instead of 'double' for computations.

@@ -5,7 +5,7 @@ usage: python 10_tobmcr_quick.py --patch 3922_724_AuA1 --dir tobmcr_2026_similar
        python 10_tobmcr_quick.py --patch 3922_724_AuA1 --dir tobmcr_2026_affine --tag affine --compare similarity
        (same for 3851_725_AuA1)
 
-Registration folders (made by the user in 3D Slicer, MMTD-01/spatial_only/<patch>/tobmcr_2026_<reg>/):
+Registration folders (made by hand in 3D Slicer, MMTD-01/spatial_only/<patch>/tobmcr_2026_<reg>/):
   Transform.h5 (ITK AffineTransform_double_3_3, maps FIXED = BMCR (LPS mm) -> MOVING = move.nii.gz (Visium lowres
   image, LPS = 0.25 x (row, col))), and the landmark files.
 Chain for each spot: full-res px -> lowres px (tissue_lowres_scalef) -> move LPS (x 0.25) -> BMCR LPS mm (inverse of
@@ -17,7 +17,7 @@ Printed diagnostics: landmark residual in 2D (landmarks flattened onto their pla
 Physical Visium scale: from the spot pitch (100 um), not spot_diameter_fullres (which is ~65 um incl. margin).
 Rho: Spearman between Visium log-expression smoothed over spots (Gaussian sigma 100 um) and the ISH bmcr_map read at
   the spots (trilinear). --markers additionally scores per-cluster marker genes (not used for the AuA1 report).
-Outputs: outputs/bmcr/<patch>/spots_bmcr_tobmcr2026_<tag>.csv, figure_genes_rho_tobmcr2026_<tag>.csv
+Outputs: outputs/bmcr/<patch>/spots_bmcr_<tag>.csv, figure_genes_rho_<tag>.csv
 """
 import argparse, json, warnings
 warnings.filterwarnings('ignore')
@@ -75,7 +75,7 @@ mv = np.c_[ad.obs.pxl_row * s * P.move_spacing, ad.obs.pxl_col * s * P.move_spac
 Fx = m2f(mv)
 aff = nib.load(REF).affine
 B = (np.linalg.inv(aff) @ np.c_[-Fx[:, 0], -Fx[:, 1], Fx[:, 2], np.ones(len(Fx))].T).T[:, :3]
-pd.DataFrame(B, index=ad.obs_names, columns=['bmcr_x', 'bmcr_y', 'bmcr_z']).to_csv(f'{OUTD}spots_bmcr_tobmcr2026_{args.tag}.csv')
+pd.DataFrame(B, index=ad.obs_names, columns=['bmcr_x', 'bmcr_y', 'bmcr_z']).to_csv(f'{OUTD}spots_bmcr_{args.tag}.csv')
 inside = np.all((B >= 0) & (B <= np.array(vb.BMCR_SHAPE) - 1), 1)
 print(f'BMCR x {B[:, 0].min():.1f}-{B[:, 0].max():.1f}, y {B[:, 1].min():.2f}-{B[:, 1].max():.2f}, '
       f'z {B[:, 2].min():.1f}-{B[:, 2].max():.1f}; spots outside grid {(~inside).sum()}')
@@ -83,7 +83,7 @@ ext = lambda X: np.ptp(X[:, [0, 2]], 0) * 0.1
 print(f'patch extent in BMCR (x, z mm): {ext(B).round(2)}')
 for tag in args.compare:
     try:
-        Bc = pd.read_csv(f'{OUTD}spots_bmcr_tobmcr2026_{tag}.csv', index_col=0).loc[ad.obs_names].to_numpy()
+        Bc = pd.read_csv(f'{OUTD}spots_bmcr_{tag}.csv', index_col=0).loc[ad.obs_names].to_numpy()
         d = np.linalg.norm(B - Bc, axis=1) * 100
         print(f'vs {tag}: spot shift median {np.median(d):.0f} um (5-95 % {np.percentile(d, 5):.0f}-{np.percentile(d, 95):.0f}); '
               f'mean shift (x,y,z voxels) {(B - Bc).mean(0).round(2)}; {tag} extent {ext(Bc).round(2)}')
@@ -99,11 +99,11 @@ W = sparse.csr_matrix((np.exp(-((Pt[ii] - Pt[jj]) ** 2).sum(1) / (2 * 100.0 ** 2
 W = sparse.diags(1 / np.asarray(W.sum(1)).ravel()) @ W
 SETS = {}
 import os
-if os.path.exists(f'{OUTD}spots_bmcr.csv'):      # optional: the old route (subject registration + R08_0478 warp, now in zold)
+if os.path.exists(f'{OUTD}spots_bmcr.csv'):      # optional: positions via the subject registration + R08_0478 warp (vq_bmcr)
     SETS['subject+warp'] = pd.read_csv(f'{OUTD}spots_bmcr.csv', index_col=0).loc[ad.obs_names][['bmcr_x', 'bmcr_y', 'bmcr_z']].to_numpy()
 for tag in args.compare:
     try:
-        SETS[tag] = pd.read_csv(f'{OUTD}spots_bmcr_tobmcr2026_{tag}.csv', index_col=0).loc[ad.obs_names].to_numpy()
+        SETS[tag] = pd.read_csv(f'{OUTD}spots_bmcr_{tag}.csv', index_col=0).loc[ad.obs_names].to_numpy()
     except FileNotFoundError:
         pass
 SETS[args.tag] = B
@@ -117,7 +117,7 @@ for gname, gid in GENES:
         y = vb.sample_trilinear(vol, Bs); ok = np.isfinite(y)
         r[f'rho_{lab}'] = spearmanr(x[ok], y[ok])[0]
     rows.append(r)
-R = pd.DataFrame(rows); R.to_csv(f'{OUTD}figure_genes_rho_tobmcr2026_{args.tag}.csv', index=False)
+R = pd.DataFrame(rows); R.to_csv(f'{OUTD}figure_genes_rho_{args.tag}.csv', index=False)
 print(R.round(2).to_string(index=False))
 print('median', R.drop(columns='gene').median().round(2).to_dict())
 
@@ -161,6 +161,6 @@ if args.markers:
             y = vb.sample_trilinear(vol, Bs); ok = np.isfinite(y)
             r[f'rho_{lab}'] = spearmanr(x[ok], y[ok])[0] if np.nanstd(y) > 0 else np.nan
         rows.append(r)
-    R2 = pd.DataFrame(rows); R2.to_csv(f'{OUTD}marker_genes_rho_tobmcr2026_{args.tag}.csv', index=False)
+    R2 = pd.DataFrame(rows); R2.to_csv(f'{OUTD}marker_genes_rho_{args.tag}.csv', index=False)
     print('per-cluster marker genes:'); print(R2.drop(columns='ish_id').round(2).to_string(index=False))
     print('median', R2.filter(like='rho_').median().round(2).to_dict())

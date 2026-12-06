@@ -11,7 +11,7 @@ Panels (labels only on the figure; the explanation is in the caption):
      and between each animal's Visium data and ISH (Visium-ISH), all informative genes.
 Print specs: 180 mm wide; Arial 6-8 pt (laid out with metric-compatible Liberation Sans, font name rewritten to
 Arial); text kept as editable <text>; line widths 0.5-1.5 pt. Colours: animal 724 blue #2a78d6, animal 725 orange
-#eb6834 (validated for colour-vision deficiency with the dataviz palette validator); between-animal values gray.
+#eb6834 (distinguishable under colour-vision deficiency); between-animal values gray.
 Outputs: figures/aua1/fig_supp_concordance_controls_<reg>.svg (+ .png preview)
 """
 import argparse, re, warnings

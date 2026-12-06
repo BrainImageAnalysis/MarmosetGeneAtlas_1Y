@@ -1,10 +1,6 @@
 #!/usr/bin/env python
 """
-Inter-individual consistency of reconstructed 3D gene-expression maps (reviewer response).
-
-Reviewer: "Biological variability and registration errors between individuals may affect the
-consistency of reconstructed gene expression patterns. The authors should quantify these effects
-and assess the robustness of the atlas to differences between individuals."
+Inter-individual consistency of reconstructed 3D gene-expression maps.
 
 Idea: 9 genes were stained in two different marmosets. After registration to BMCR space, the two
 3D probability maps (bmcr_map.nii.gz, segmentation-model output, NOT bmcr_img) of the same gene
@@ -90,7 +86,7 @@ def load_map(folder):
     always 1/255 (AMOTL1_1Y_329-9: 0.00337, TGFA/DCX: 1.0) although the stored data are 0..255."""
     im = nib.load(os.path.join(GENE_ROOT, folder, 'bmcr_map.nii.gz'))
     raw = np.asarray(im.dataobj.get_unscaled())
-    if raw.dtype != np.uint8:      # only NPY_1Y_369-2 (float32, k/253) — not used here, but be safe
+    if raw.dtype != np.uint8:      # only NPY_1Y_369-2 (float32, k/253), which is not among the maps used here
         raw = np.round(np.asarray(im.get_fdata()) * 255).clip(0, 255).astype(np.uint8)
     return raw
 

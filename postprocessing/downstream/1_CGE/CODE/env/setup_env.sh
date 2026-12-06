@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the CGE revision environment on the LOCAL disk (not on the sshfs mount: ~1 GB of small files).
+# Builds the CGE analysis environment on the LOCAL disk (not on the sshfs mount: ~1 GB of small files).
 # Usage: bash setup_env.sh [venv_dir] [path_to_skibbe_dpw]
 set -euo pipefail
 V=${1:-$HOME/.venvs/shimogori-cge}

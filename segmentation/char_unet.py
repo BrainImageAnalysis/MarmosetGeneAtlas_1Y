@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Created on Thu Feb 10 16:05:28 2022
-
-@author: charissa
+2D U-Net with four encoder and four decoder levels and a sigmoid output.
 """
 
 import torch
@@ -14,9 +12,6 @@ def convbnrelu2(in_channels, out_channels):
         nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=1, padding='same', bias=False),
         nn.BatchNorm2d(out_channels),
         nn.ReLU(inplace=True),
-        #nn.Conv2d(out_channels, out_channels, kernel_size=3, stride=1, padding='same', bias=False),
-        #nn.BatchNorm2d(out_channels),
-        #nn.ReLU(inplace=True)
     )
 
 #%% class UNet
@@ -24,17 +19,17 @@ class UNet(nn.Module):
     def __init__(self, in_channels=3, out_channels=1, init_features=64):
         super(UNet, self).__init__()
         self.conv_down1 = convbnrelu2(in_channels, init_features)
-        self.maxpool1 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right
+        self.maxpool1 = nn.MaxPool2d(kernel_size=2, stride=2)
         self.conv_down2 = convbnrelu2(init_features, init_features*2)
-        self.maxpool2 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right    
+        self.maxpool2 = nn.MaxPool2d(kernel_size=2, stride=2)
         self.conv_down3 = convbnrelu2(init_features*2, init_features*4)
-        self.maxpool3 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right
+        self.maxpool3 = nn.MaxPool2d(kernel_size=2, stride=2)
         self.conv_down4 = convbnrelu2(init_features*4, init_features*8)
-        self.maxpool4 = nn.MaxPool2d(kernel_size=2, stride=2)  # not sure if this is right
+        self.maxpool4 = nn.MaxPool2d(kernel_size=2, stride=2)
         
         self.bottleneck = convbnrelu2(init_features*8, init_features*16)
         
-        self.convT4 = nn.ConvTranspose2d(init_features*16, init_features*8, kernel_size=2, stride=2)##bn this
+        self.convT4 = nn.ConvTranspose2d(init_features*16, init_features*8, kernel_size=2, stride=2)
         self.conv_up4 = convbnrelu2((init_features*8)*2, init_features*8)
         
         self.convT3 = nn.ConvTranspose2d(init_features*8, init_features*4, kernel_size=2, stride=2)
@@ -50,24 +45,15 @@ class UNet(nn.Module):
         
     def forward(self, x):
         enc1 = self.conv_down1(x)
-        # print('enc1:', enc1.shape)
         enc2 = self.conv_down2(self.maxpool1(enc1))
-        # print('enc2:', enc2.shape)
         enc3 = self.conv_down3(self.maxpool2(enc2))
-        # print('enc3:', enc3.shape)
         enc4 = self.conv_down4(self.maxpool3(enc3))
-        # print('enc4:', enc4.shape)
         
         bottleneck = self.bottleneck(self.maxpool4(enc4))
-        # print('bottleneck:', bottleneck.shape)
                 
         dec4 = self.convT4(bottleneck)
-        # print('dec4:', dec4.shape)
-        # print('enc4:', enc4.shape)
         dec4 = torch.cat([dec4, enc4], dim=1)
-        # print('dec4:', dec4.shape)
         dec4 = self.conv_up4(dec4)
-        # print('dec4:', dec4.shape)
         
         dec3 = self.convT3(dec4)
         dec3 = torch.cat([dec3, enc3], dim=1)

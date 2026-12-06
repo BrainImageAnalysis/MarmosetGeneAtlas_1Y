@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Accuracy of ANTs-placed landmarks vs. manually corrected landmarks (2022 adult run 1).
+"""Accuracy of ANTs-placed landmarks vs. manually corrected landmarks.
 
 Annotation protocol
 -------------------
@@ -46,9 +46,9 @@ N  Anchoring-aware null (sign-flip test). Annotators started from ANTs, so the a
    null distribution of |ANTs -> median| comes from all 2^n sign patterns. Excess = observed -
    null expectation estimates systematic ANTs error. If annotators under-correct because they
    start at ANTs, this estimate is conservative (biased towards 0).
-A  Best pair (as originally requested; secondary). Among the human raters, the pair (a, b) whose landmarks are
-   closest gives the human baseline d(a, b). ANTs error = distance from ANTs to the closer of
-   a and b. Sensitivity variant: distance from ANTs to the midpoint of (a, b).
+A  Best pair (secondary). Among the human raters, the pair (a, b) whose landmarks are closest
+   gives the human baseline d(a, b). ANTs error = distance from ANTs to the closer of a and b.
+   Sensitivity variant: distance from ANTs to the midpoint of (a, b).
 A' Rater-swap control for A. The human baseline is a minimum over C(n,2) pairs and the ANTs
    error a minimum over 2 distances, so A favours the humans. Here each human in turn plays
    "ANTs" against the other n-1 humans with exactly the same procedure, and ANTs is scored
@@ -94,11 +94,11 @@ AXES = ('x', 'y', 'z')   # y = section (through-plane) axis in gene_org space
 UM = 1000.0              # mm -> µm, applied after differencing
 getcontext().prec = 50
 
-# region names: lower-case base name -> display name (fixes typos / case variants in the files)
+# region names: lower-case base name -> display name (unifies the spelling and case variants in the files)
 # Abbreviations follow the paper's abbreviation list (ac, cc, ic); MB, STN, cerebellum, pons and
 # midline1 are kept as named in the landmark files.
 REGION_ALIASES = {
-    'from cerebellum': 'front Cerebellum',         # 'from Cerebellum left' is a typo of 'front'
+    'from cerebellum': 'front Cerebellum',         # 'from Cerebellum left' = front Cerebellum, left
     'front cerebellum': 'front Cerebellum',
     'anterior commisure': 'ac',                    # anterior commissure
     'anterior cc': 'cc, anterior (midline)',       # corpus callosum
@@ -148,7 +148,7 @@ def load(data_root, subset):
     for f in files:
         mid, gene = f.split(os.sep)[-4:-2]
         rater = re.sub(r'^marmoset_landmarks_|\.ano\.json$', '', os.path.basename(f))
-        if '_cmp_' in rater:          # Michal's per-gene extras in annotations/
+        if '_cmp_' in rater:          # per-gene extra files in annotations/
             skipped.append(os.path.basename(f))
             continue
         d = retry(read_json_decimal, f)
@@ -252,7 +252,7 @@ def dist_um(u, v):
 
 
 def geometric_median(pts, tol=1e-12, max_iter=10000):
-    """Weiszfeld's algorithm (with the Vardi & Zhang 2000 fix when an iterate hits a data point).
+    """Weiszfeld's algorithm (with the Vardi & Zhang 2000 step when an iterate hits a data point).
     pts: (n, 3) in mm. Returns the point minimising sum_i ||pts_i - m||."""
     pts = np.asarray(pts, float)
     if len(pts) == 1:
@@ -293,7 +293,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--data-root', default=DEFAULT_DATA)
     ap.add_argument('--set', default='landmarks', choices=['landmarks', 'annotations'],
-                    help='landmarks/ (22-point sets) or annotations/ (earlier 7-point sets)')
+                    help='landmarks/ (22-point sets) or annotations/ (7-point sets)')
     ap.add_argument('--out', default=None, help='default: ../results/<set>')
     ap.add_argument('--exclude-raters', default='auto',
                     help='"auto" (default) drops a rater whose coordinates are an exact copy of another '
@@ -582,7 +582,7 @@ def main():
          'annotator -> geometric median of the other n-1 annotators'),
         ('N', 'ANTs -> median of all annotators vs sign-flip null', 'M_ants_full', 'N_null_mean',
          'ANTs -> geometric median of all annotators (TRE)', 'expected from annotator scatter alone (H0)'),
-        ('A', 'best pair (requested earlier)', 'A_ants', 'A_hh', 'ANTs -> closer human of best pair', 'best human pair'),
+        ('A', 'best pair (secondary)', 'A_ants', 'A_hh', 'ANTs -> closer human of best pair', 'best human pair'),
         ('A_mid', 'best pair, midpoint variant', 'A_ants_mid', 'A_hh', 'ANTs -> midpoint of best pair', 'best human pair'),
         ("A_swap", 'rater-swap control', 'Asw_ants', 'Asw_human', 'ANTs, best-pair procedure on n-1 humans',
          'held-out human, same procedure'),

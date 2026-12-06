@@ -2,7 +2,7 @@
 """2D ISH -> backlit registration without SLURM, into a NEW folder tree. Nothing existing is ever overwritten.
 
 Same steps and same python functions as align_ish() in
-registration/2D/ISH_2Dreg_slurm_2026_state12_affineinit_merged.ipynb, which submitted one SLURM job per slice:
+registration/2D/ISH_2Dreg_slurm_state12_affineinit.ipynb, which submits one SLURM job per slice:
 
   state 0  rigid/affine-init  registration/2D/regme_gene01_affineinit_antspy2.py   -> out/<cmp>/0/
   state 1  affine             registration/2D/regme_gene02_antspy2.py              -> out/<cmp>/1/
@@ -10,11 +10,11 @@ registration/2D/ISH_2Dreg_slurm_2026_state12_affineinit_merged.ipynb, which subm
            (the code calls it state 2; the published results and map2BMCR.py use the folder name 3, and the
            published 3/ folder holds log_ish2blstate2. This runner uses the folder names: 0, 1, 3.)
   channels apply out/<cmp>/3/trafo/trafo_img_<X>Composite.h5 to imgR/imgG/imgB (linear, default 1; this re-applies
-           the published state-3 output exactly, see revision2026/staleness_check/check_2d.py), then build
-           3/rgb/imgRGB_<X> as in registration/concatenate_state2_genes_2_rgb.ipynb
+           the published state-3 output exactly), then build 3/rgb/imgRGB_<X> as in
+           registration/concatenate_state2_genes_2_rgb.ipynb
   after each state: filterd/ (save_filterd_niis) and a QC stack in out/stacks/ (create_stack)
 
-Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun2026_noslurm/):
+Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun_noslurm/):
   <root>/<MID>/<cmp>/                 input NIfTIs: copy of ISH_reg_pipeline_data/<MID>/<cmp>/ with fixes applied
   <root>/<MID>/<cmp>/RERUN_INPUT.json what was copied and what was replaced (with md5s)
   <root>/<MID>/out/<cmp>/<state>/     img/ trafo/ filterd/ log/ (+ rgb/ for state 3)
@@ -33,8 +33,8 @@ Commands
         action=regen_rotated as regen_png (source e.g. ../02_gene_rotated/000.png), but first fills the pure-white
                            corners added by rotating the PNG with the slide colour (fill_rotation_corners), so the
                            cleanup does not leave a tilted grey rectangle and a cross in the padding. The PNG on
-                           disk is not changed. Rule (2026-11-24): a <cmp>_rotated/ PNG folder takes precedence
-                           over <cmp>/ (only R08_0457/02_gene_rotated exists); see README.md.
+                           disk is not changed. Rule: a <cmp>_rotated/ PNG folder takes precedence over <cmp>/
+                           (only R08_0457/02_gene_rotated exists).
         action=copy_slice  all five files copied from another slice of the same data folder (source=img_<Y>).
       Also regenerates one untouched slice and reports whether it equals the data file (checks the regeneration).
   update   --mid M --cmp C --slices NNN,NNN|all --reason "..." [--fixes input_fixes.csv]
@@ -48,7 +48,7 @@ Commands
       Compare <root>/<M>/out/<C>/<S>/img/ with the published ISH_reg_pipeline_data/<M>/out/<C>/<S>/img/.
 
 Default paths are the sshfs mounts under ~/projects_mnt/ (ISH_reg_pipeline_data, ISH_reg_pipeline_raw,
-shimogori_adult_pngs, ISH_reg_pipeline_rerun2026_noslurm); they can be changed with the environment variables SHIMO_DATA, SHIMO_RAW, SHIMO_PNG, SHIMO_REPO, SHIMO_RERUN_ROOT.
+shimogori_adult_pngs, ISH_reg_pipeline_rerun_noslurm); they can be changed with the environment variables SHIMO_DATA, SHIMO_RAW, SHIMO_PNG, SHIMO_REPO, SHIMO_RERUN_ROOT.
 """
 import argparse, csv, glob, hashlib, json, math, os, re, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -59,7 +59,7 @@ DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")
 RAW = os.environ.get("SHIMO_RAW", MNT + "ISH_reg_pipeline_raw/")
 PNG = os.environ.get("SHIMO_PNG", MNT + "shimogori_adult_pngs/")
 REPO = os.environ.get("SHIMO_REPO", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")) + "/")  # repo holding this script
-ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun2026_noslurm/")
+ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(REPO, "registration")
 NB = os.path.join(REG, "preprocessing", "create_bl_gene_niftis_byslice.ipynb")
@@ -141,7 +141,7 @@ def fill_rotation_corners(im, dilate=3, band=40):
 
 
 def regen_variants(mid, cmp, nnn, png=None, fill_corners=False, info=None):
-    """{variant: array} for one slice, exactly as the 2026 preprocessing notebook writes them.
+    """{variant: array} for one slice, exactly as the preprocessing notebook (NB) writes them.
     png: a given PNG (e.g. the unedited zbroken/NNN.png) instead of the current one.
     fill_corners: run fill_rotation_corners on the PNG first (for <cmp>_rotated/ PNGs); info gets what was filled."""
     import numpy as np
@@ -374,7 +374,7 @@ def bl_mid_auto(mid, cmp):
 
 
 def save_filterd(odir_im, odir_fil, code_state):
-    """save_filterd_niis() from the notebook (plots removed)."""
+    """save_filterd_niis() of the notebook, without the plots."""
     import numpy as np, nibabel as nib, skimage.filters
     fs = sorted(glob.glob(odir_im + "img_*.nii.gz"))
     for z, f in enumerate(fs):
@@ -546,12 +546,12 @@ def cmd_register(a):
 def cmd_compare(a):
     import numpy as np, nibabel as nib
     root = check_root(a.root)
-    mine = sorted(glob.glob(f"{root}{a.mid}/out/{a.cmp}/{a.state}/img/*.nii.gz"))
-    if not mine:
+    rerun = sorted(glob.glob(f"{root}{a.mid}/out/{a.cmp}/{a.state}/img/*.nii.gz"))
+    if not rerun:
         print(f"nothing to compare: no images yet in {root}{a.mid}/out/{a.cmp}/{a.state}/img/")
         return
     rows = []
-    for f in mine:
+    for f in rerun:
         pub = f"{DATA}{a.mid}/out/{a.cmp}/{a.state}/img/{os.path.basename(f)}"
         r = dict(file=os.path.basename(f), published_exists=os.path.exists(pub))
         if r["published_exists"]:
@@ -561,7 +561,7 @@ def cmd_compare(a):
                 r.update(max_absdiff=float(d.max()), pct_px_gt_0p01=float((d > 0.01).mean() * 100),
                          identical=bool(d.max() == 0))
             else:
-                r.update(shape_mine=x.shape, shape_published=y.shape)
+                r.update(shape_rerun=x.shape, shape_published=y.shape)
         rows.append(r)
     outp = f"{root}{a.mid}/out/{a.cmp}/{a.state}/compare_with_published_{datetime.now():%Y%m%d_%H%M%S}.csv"
     with open(new_file(outp), "w", newline="") as fh:

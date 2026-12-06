@@ -28,15 +28,9 @@ parser.add_argument("--no_padding",action='store_true')
 parser.add_argument("--no_padding_scale",type=float,default=2.0)
 args = parser.parse_args()
 
-#%%
-
 trafos = '/disk/skibbe/DATA/ISH_nora_adult/database/ISH/'
 charissa_db = '/disk/charissa/ISH_reg_pipeline/data/'
 
-
-#MID_nora="R08_0450_02_gene"
-#MID = "_".join(MID_nora.split("_")[:2])
-#gene = "_".join(MID_nora.split("_")[2:])
 
 warp = args.warp
 RGB = args.RGB

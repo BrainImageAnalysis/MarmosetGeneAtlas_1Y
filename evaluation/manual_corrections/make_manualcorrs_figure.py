@@ -9,7 +9,7 @@ Sections shown: slices listed in preprocessed_slice_comparison/slice_changes.csv
 reruns, plus unlisted slices whose input differs in shape or in > 0.5 % of pixels (by > 0.01).
 BMCR plane: from the INR warp (R08_0678/INR/stack/warp_g), the plane y in 93..317 whose median source-slice coordinate
 (over template tissue) is closest to the section.
-Output (refuses to overwrite): <rerun>/rerun2026_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/figures/
+Output (refuses to overwrite): <rerun>/rerun_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/figures/
   manualcorrs_<gene>.{pdf,svg,png} and manualcorrs_<gene>_rows.csv (slice, change, BMCR plane).
 Fonts: Arial if installed, otherwise Nimbus Sans for PDF/PNG; the SVG keeps text editable with font-family Arial.
 """
@@ -21,8 +21,8 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
 MNT = os.path.expanduser("~/projects_mnt/")
-RR = MNT + "ISH_reg_pipeline_rerun2026_noslurm/"
-ROOTS = {"no": RR + "rerun2026_noslurm_nomanualcorrs/R08_0678/", "with": RR + "rerun2026_noslurm_withmanualcorrs/R08_0678/"}
+RR = MNT + "ISH_reg_pipeline_rerun_noslurm/"
+ROOTS = {"no": RR + "rerun_noslurm_nomanualcorrs/R08_0678/", "with": RR + "rerun_noslurm_withmanualcorrs/R08_0678/"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 SC = os.path.join(HERE, "..", "preprocessed_slice_comparison", "slice_changes.csv")
 WARP = MNT + "skibbe_database/ISH/R08_0678/INR/stack/warp_g.tar.gz"

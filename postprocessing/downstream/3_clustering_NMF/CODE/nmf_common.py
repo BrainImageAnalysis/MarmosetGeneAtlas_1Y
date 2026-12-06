@@ -1,7 +1,7 @@
-"""Shared helpers for the 2026 revision of the NMF analysis (Fig. 2, clusters).
+"""Shared helpers for the NMF analysis (Fig. 2, clusters).
 
-Rebuilds the exact NMF input used for the figure in
-cluster_genes_4_nopca.ipynb (cells 3, 7, 24):
+NMF input on all voxels of the left-hemisphere volume (build_X), used for the
+reference k = 8 model of step1_verify_and_full_sweep.py:
 
   raw   : 237 BMCR-aligned gene expression volumes (left hemisphere,
           128 x 225 x 230 voxels at 0.1 mm, values 0-2), from
@@ -13,6 +13,9 @@ cluster_genes_4_nopca.ipynb (cells 3, 7, 24):
   NMF   : sklearn.decomposition.NMF(n_components=8), all other arguments at
           their defaults (init='nndsvda', solver='cd', beta_loss='frobenius',
           tol=1e-4, max_iter=200, no regularisation)
+
+The brain-masked versions (build_X_masked, downsample2_masked) use brain voxels
+only; they are the input of cluster_genes_nmf_brainmask_select_k.ipynb.
 """
 import os
 import numpy as np
@@ -22,12 +25,12 @@ RAW = DOWNSTREAM + '/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRA
 SAVED_X = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/cluster_MIPs/OUT_4_koike/all_genes_norm_4nmf2.pt'
 ATLAS = DOWNSTREAM + '/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
 ATLAS_LUT = DOWNSTREAM + '/DATA/STPT_population_average-atlas_segmentation.txt'
-OUT = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/REVISION2026'
+OUT = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/rank_selection'
 VOL_SHAPE = (128, 225, 230)
 
 
 def build_X(cache=None):
-    """Return the 237 x 6,624,000 float32 NMF input, exactly as in the notebook."""
+    """Return the 237 x 6,624,000 float32 NMF input (all voxels of the left-hemisphere volume)."""
     if cache and os.path.exists(cache):
         return np.load(cache)
     import torch
@@ -51,7 +54,7 @@ def downsample2(X):
     return V.reshape(g, a // 2, 2, b // 2, 2, c // 2, 2).mean(axis=(2, 4, 6)).reshape(g, -1)
 
 
-# ---- brain-masked versions (2026-11-16, cluster_genes_7_nmf_brainmask_select_k.ipynb) -------------------
+# ---- brain-masked versions (cluster_genes_nmf_brainmask_select_k.ipynb) ---------------------------------
 MASK_FILE = '/home/username/projects_mnt/shimogori_adult/gene_avg_sym_2024_resliced_mask2.nii.gz'
 
 

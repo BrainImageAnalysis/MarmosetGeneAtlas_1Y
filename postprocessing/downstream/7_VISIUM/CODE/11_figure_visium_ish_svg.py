@@ -1,11 +1,11 @@
-"""Publication version of the Visium-vs-ISH figure for a patch (default 3922) (direct BMCR registration, tobmcr_2026 v2), as SVG.
+"""Publication figure: Visium vs ISH for a patch (default 3922) (direct BMCR registration), as SVG.
 
-usage: python 11_figure_visium_ish_svg.py --patch 3922_724_AuA1 --spots spots_bmcr_tobmcr2026_similarity.csv \
-           --rho figure_genes_rho_tobmcr2026_similarity.csv --out aua1/fig_main_visium_ish_3922_724_AuA1_similarity
+usage: python 11_figure_visium_ish_svg.py --patch 3922_724_AuA1 --spots spots_bmcr_similarity.csv \
+           --rho figure_genes_rho_similarity.csv --out aua1/fig_main_visium_ish_3922_724_AuA1_similarity
        (inputs from 10_tobmcr_quick.py; for 3922 the clusters come from 01_visium_clusters.py, for other patches
         they are recomputed with the same settings and each gene is shown with the cluster where it is most enriched)
 
-Layout as figure_visium_clusters_vs_ish.png: one row per gene; columns = Visium cluster (one colour) on the H&E |
+Layout: one row per gene; columns = Visium cluster (one colour) on the H&E |
 Visium expression (log-normalised, 'jet') | ISH bmcr_img crop | ISH bmcr_map crop (grayscale).
 Print specs: <= 180 mm wide and <= 240 mm tall (fits an A4 page); Arial 6-8 pt; text kept as editable <text> elements (svg.fonttype 'none');
 line widths 0.5-1.5 pt; bitmap content (H&E, ISH crops, spot scatter) embedded as images so the SVG stays light.
@@ -25,9 +25,9 @@ import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 import vq_common as v, vq_bmcr as vb, vq_aua1 as va
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--spots', default='spots_bmcr_tobmcr2026_affine2d.csv')
-ap.add_argument('--rho', default='figure_genes_rho_tobmcr2026_affine.csv')
-ap.add_argument('--out', default='figure_visium_vs_ish_bmcr_3922_tobmcr2026_affine2d')
+ap.add_argument('--spots', default='spots_bmcr_affine2d.csv')
+ap.add_argument('--rho', default='figure_genes_rho_affine.csv')
+ap.add_argument('--out', default='figure_visium_vs_ish_bmcr_3922_affine2d')
 ap.add_argument('--patch', default='3922_724_AuA1')
 ap.add_argument('--he-fade', type=float, default=None, help='blend the H&E with white (0 = original, 1 = white); default vq_aua1.HE_FADE (0.10)')
 ap.add_argument('--spot-um', type=float, default=85.0, help='drawn spot diameter in um (true Visium spot = 55; 85 for visibility, spots 100 um apart)')

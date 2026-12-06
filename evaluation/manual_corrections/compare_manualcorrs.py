@@ -5,7 +5,7 @@ identical input to the published run) and with the published PROCESSED volumes. 
   python compare_manualcorrs.py --cmp 10_gene --gene IDH3A_1Y_678-10
   python compare_manualcorrs.py --cmp 04_gene --gene ATP2C1_1Y_678-4
 
-Writes to <rerun>/rerun2026_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/<cmp>/ (refuses to overwrite):
+Writes to <rerun>/rerun_noslurm_nomanualcorrs/R08_0678/compare_manualcorrs/<cmp>/ (refuses to overwrite):
   per_slice.csv      one row per slice: edited or not (input_fixes_nomanualcorrs.csv + slice_changes.csv),
                      tissue Dice with the backlit for each version, no-vs-with agreement of the registered image and
                      of the segmentation probability
@@ -17,8 +17,8 @@ import argparse, csv, glob, os, re, sys
 import numpy as np, nibabel as nib
 
 MNT = os.path.expanduser("~/projects_mnt/")
-RR = MNT + "ISH_reg_pipeline_rerun2026_noslurm/"
-ROOTS = {"no": RR + "rerun2026_noslurm_nomanualcorrs/", "with": RR + "rerun2026_noslurm_withmanualcorrs/"}
+RR = MNT + "ISH_reg_pipeline_rerun_noslurm/"
+ROOTS = {"no": RR + "rerun_noslurm_nomanualcorrs/", "with": RR + "rerun_noslurm_withmanualcorrs/"}
 DATA = MNT + "ISH_reg_pipeline_data/"
 PROC = MNT + "PROCESSED/by_gene_all_reallinks/"
 TEMPLATE = MNT + "skibbe_database/template/STPT/new_ref_bl.nii"

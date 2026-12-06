@@ -1,9 +1,9 @@
-"""Step 1: rebuild the NMF input, check it against the saved matrix, refit the
-published k=8 model with the original (default) settings, and sweep the rank
+"""Step 1: build the all-voxel NMF input, check it against the saved matrix, fit the
+reference k=8 model (all voxels, sklearn default settings), and sweep the rank
 k = 2..16 at full resolution with the same settings.
 
-Writes OUTPUTS/REVISION2026/full_sweep/ : sweep.csv, verify.txt,
-nmf_k8_full.npz (W, H of the refitted published model). Never overwrites.
+Writes OUTPUTS/rank_selection/full_sweep/ : sweep.csv, verify.txt,
+nmf_k8_full.npz (W, H of the reference k=8 model). Never overwrites.
 """
 import os, sys, time, json
 import numpy as np
@@ -23,7 +23,7 @@ p('sklearn', sklearn.__version__, time.ctime())
 X = build_X(cache)
 p('X', X.shape, X.dtype, float(X.min()), float(X.max()), 'mean', float(X.mean()))
 
-# compare with the matrix saved by the notebook (OUT_4_koike/all_genes_norm_4nmf2.pt)
+# compare with the saved matrix (OUT_4_koike/all_genes_norm_4nmf2.pt)
 if not os.path.exists(odir + '/.saved_checked'):
     import torch
     S = torch.load(SAVED_X, map_location='cpu', mmap=True)
@@ -46,7 +46,7 @@ for k in [8] + [k for k in ks if k != 8]:
     if k in done:
         continue
     t = time.time()
-    m = NMF(n_components=k)                 # exactly as in the notebook
+    m = NMF(n_components=k)                 # all other arguments at their defaults
     W = m.fit_transform(X)
     H = m.components_
     dt = time.time() - t

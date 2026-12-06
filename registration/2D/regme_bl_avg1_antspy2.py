@@ -16,20 +16,6 @@ ants.apply_transforms = myapply
 
 def run_reg(FNAME, POSTTRAFO, FIXED_N, MOVE_N, OUT):
     # load images
-    if False:
-        MOVE = ants.image_read(MOVE_N)
-        FIXED = ants.image_read(FIXED_N)
-
-    if False:    
-        move = 1-move_
-        fixed = 1-fixed_
-        MOVE_i = ants.iMath(ants.from_numpy(move, spacing=(1, 1)), 'Normalize')
-        FIXED_i = ants.iMath(ants.from_numpy(fixed, spacing=(1., 1.)), 'Normalize')
-    
-    if False:
-        MOVE = ants.iMath(ants.from_numpy(move_, spacing=(1, 1)), 'Normalize')
-        FIXED = ants.iMath(ants.from_numpy(fixed_, spacing=(1., 1.)), 'Normalize')
-
     if True:
         move_ = nib.load(MOVE_N).get_fdata()
         fixed_ = nib.load(FIXED_N).get_fdata()
@@ -49,21 +35,15 @@ def run_reg(FNAME, POSTTRAFO, FIXED_N, MOVE_N, OUT):
                                           transformlist=tx,
                                           interpolator='linear',
                                           defaultvalue=1,
-                                          # only affine can be inverted, for SyN it will raise an error
-                                          #whichtoinvert=[False,False,False,False],
-                                          #compose=odir_trafo+'trafo_'+FNAME[:-7]+'Composite',
                                           verbose=False)
 
     ants.image_write(warped1, OUT)
-
-    #FIXED.plot(overlay=warped1, overlay_alpha=0.5)
 
 
 
 def main():
         
     parser = argparse.ArgumentParser(description='2d bl registration state 0')
-    #parser.add_argument('--POSTTRAFO', action='store', dest='POSTTRAFO')
     parser.add_argument('--FNAME', action='store', dest='FNAME')
     parser.add_argument('--POSTTRAFO', action='store', dest='POSTTRAFO')
     parser.add_argument('--FIXED_N', action='store', dest='FIXED_N')
@@ -71,9 +51,9 @@ def main():
     parser.add_argument('--OUT', action='store', dest='OUT')
     args = parser.parse_args()
 
-    print('maybe working',args.FNAME, args.POSTTRAFO, args.FIXED_N, args.MOVE_N, args.OUT)  # args.POSTTRAFO, 
+    print('arguments:',args.FNAME, args.POSTTRAFO, args.FIXED_N, args.MOVE_N, args.OUT)
     
-    run_reg(args.FNAME, args.POSTTRAFO, args.FIXED_N, args.MOVE_N, args.OUT) # args.POSTTRAFO,
+    run_reg(args.FNAME, args.POSTTRAFO, args.FIXED_N, args.MOVE_N, args.OUT)
     
     
 if __name__ == '__main__':

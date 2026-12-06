@@ -1,5 +1,6 @@
-# Copy of registration/3D/map2BMCR.py (2026-11-18): reads the rerun2026_noslurm state 3 instead of the
-# published data/, paths overridable by SHIMO_INR / SHIMO_RERUN_ROOT / SHIMO_TEMPLATE, never overwrites output.
+# Same steps as registration/3D/map2BMCR.py, for the rerun: reads state 3 under the rerun root (SHIMO_RERUN_ROOT), not
+# the published data/. Paths can be set with SHIMO_INR / SHIMO_RERUN_ROOT / SHIMO_TEMPLATE. An existing output file is
+# never overwritten.
 import os, sys
 
 
@@ -34,12 +35,8 @@ args = parser.parse_args()
 #%%
 
 trafos = os.environ.get('SHIMO_INR', '/data/home/username/projects_mnt/skibbe_database/ISH/')
-charissa_db = os.environ.get('SHIMO_RERUN_ROOT', '/data/home/username/projects_mnt/ISH_reg_pipeline_rerun2026_noslurm/')
+charissa_db = os.environ.get('SHIMO_RERUN_ROOT', '/data/home/username/projects_mnt/ISH_reg_pipeline_rerun_noslurm/')
 
-
-#MID_nora="R08_0450_02_gene"
-#MID = "_".join(MID_nora.split("_")[:2])
-#gene = "_".join(MID_nora.split("_")[2:])
 
 warp = args.warp
 RGB = args.RGB
@@ -65,7 +62,7 @@ trafo = trafos + TRAFO_MID + "/"+warp
 
 moving_folder = charissa_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
 
-# 2026-11-25: no INR warp but an ANTs backlit->template composite (R08_0457): warp with that instead (ants_bl3d.py)
+# no INR warp but an ANTs backlit->template composite (R08_0457): warp with the composite (ants_bl3d.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ants_bl3d
 if not os.path.exists(trafo) and ants_bl3d.has_ants(TRAFO_MID) and not args.no_padding:

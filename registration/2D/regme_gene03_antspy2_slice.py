@@ -51,8 +51,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
                                   defaultvalue=1,
                                   verbose=True)
 
-    #bl_ants.plot(overlay=warped3, overlay_alpha=0.3)
-
     ants.image_write(warped3, OUT)
 
 

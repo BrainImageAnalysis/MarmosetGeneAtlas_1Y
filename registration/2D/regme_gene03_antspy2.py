@@ -16,14 +16,6 @@ ants.apply_transforms = myapply
 
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
 
-    if False:
-        MOVE = ants.image_read(MOVE_N)
-        FIXED = ants.image_read(FIXED_N)
-        BL0 = ants.image_read(BL0_N)
-        BL2 = ants.image_read(BL2_N)
-        CMPFIL = ants.image_read(CMPFIL_N)
-        
-    
     if True:
         move_ = nib.load(MOVE_N).get_fdata()
         fixed_ = nib.load(FIXED_N).get_fdata()
@@ -41,23 +33,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
         FIXED_T = ants.from_numpy(fixed_t, spacing=(1., 1.))
     
     
-    if False:
-        MOVE_2 = ants.iMath_histogram_equalization(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1)), alpha=0.1, beta=0.9)
-
-        reg_cmp_2_bl_3 = ants.registration(fixed=FIXED, moving=MOVE_2, type_of_transform='ish_state2',
-                                             initial_transform=PRETRAFO,
-                                             BL0=BL0, BL2=BL2,CMPFIL=CMPFIL,
-                                             outprefix=POSTTRAFO, 
-                                             write_composite_transform=1, verbose=True)
-        
-    
-        reg_cmp_2_bl_3 = ants.registration(fixed=FIXED_T, moving=MOVE_T, type_of_transform='ish_state2',
-                                                 initial_transform=PRETRAFO,
-                                                 BL0=BL0, BL2=BL2,CMPFIL=CMPFIL,
-                                                 outprefix=POSTTRAFO, 
-                                                 write_composite_transform=1, verbose=True)
-
-    
     reg_cmp_2_bl_3 = ants.registration(fixed=FIXED, moving=MOVE, type_of_transform='ish_state2',
                                              initial_transform=PRETRAFO,
                                              BL0=BL0, BL2=BL2,CMPFIL=CMPFIL,
@@ -73,8 +48,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
                                   interpolator='linear',
                                   defaultvalue=1,
                                   verbose=True)
-
-    #bl_ants.plot(overlay=warped3, overlay_alpha=0.3)
 
     ants.image_write(warped3, OUT)
 

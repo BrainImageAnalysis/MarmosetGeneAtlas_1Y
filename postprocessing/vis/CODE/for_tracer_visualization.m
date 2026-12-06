@@ -2,9 +2,7 @@ addpath('/home/username/shimogori/shimogori_adult/postprocessing/vis/FROM_HENRIK
 
 %%
 tracer  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_signal_normalized.nii.gz');
-%tracer  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/AcbSh-R01_0103-TT74/3D_stacks_small/anterograde_tracer_signal_normalized.nii.gz');
 region_mask = niftiread('/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/REGION_MASKS/substantianigra_striatum2.nii.gz');
-%region_mask = niftiread('/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/cd_put_sn_gp_th.nii.gz');
 
 th = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/TH_1Y_383-1_y.nii.gz');
 calb2 = niftiread('/disk/charissa/PROCESSED/BMCR_aligned/CALB2_1Y_383-5_y.nii.gz');
@@ -37,23 +35,13 @@ viewer.BackgroundGradient="off";
 
 B = bwperim(brain)*255;
 
-% Make the perimeter (B) more transparent
-if False:
-    alpha_data = zeros(size(bmcr, 1), size(bmcr, 2), size(bmcr, 3));  % Default AlphaData
-    % Reduce the transparency of B (set lower alpha values for the perimeter)
-    alpha_data(B > 0) = 0.2;  % Set alpha for B (0.2 makes it more transparent)
-    alpha_data(bmcr>0) = 0.7;
-    h.AlphaData = alpha_data;
-
-% or
-
 V = zeros([size(bmcr), 3]);
 V(:,:,:,2) = bmcr;
 V(:,:,:,3) = bmcr;  
 V(:,:,:,1) = bmcr; 
 B = bwperim(brain)*255;
-V(:,:,:,3) = V(:,:,:,3);% + B*0.5; 
-V(:,:,:,2) = V(:,:,:,2);% + B*0.5; 
+V(:,:,:,3) = V(:,:,:,3);
+V(:,:,:,2) = V(:,:,:,2);
 V(:,:,:,1) = V(:,:,:,1)+ B*0.5; 
 
 
@@ -99,56 +87,20 @@ imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vi
 
 
 
-%% WITH POSITIVE VOXELS  try with TH
-if false
-    tracer1  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
-    tracer2  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aD-R01_0048-TT31/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
-    
-    tracer1 = double(tracer1);  
-    tracer2 = double(tracer2);  
-    tracer1 = tracer1/max(tracer1,[] ,'all');
-    tracer2 = tracer2/max(tracer2,[] ,'all');
-    
-    brain = brain/max(brain,[] ,'all');
-    
-    
-    % create an RGB volume
-    V = zeros([size(tracer1), 3]);
-    V(:,:,:,2) = tracer2;
-    V(:,:,:,3) = th;  
-    V(:,:,:,1) = tracer1; % red 
-    B = bwperim(brain);
-    V(:,:,:,3) = V(:,:,:,3) + B*0.1; 
-    V(:,:,:,2) = V(:,:,:,2) + B*0.1; 
-    V(:,:,:,1) = V(:,:,:,1) + B*0.1; 
-    V = min(V, 1);  % Ensure values stay within [0, 1]
-    
-    h = volshow(V);
-    viewer = h.Parent;
-    viewer.BackgroundColor="white";
-    viewer.BackgroundGradient="off";
-end
-
 %% FULL COMBO
 
 tracer1  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aV-R01_0057-TT36/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
 tracer2  = niftiread('/disk/skibbe/nextcloud/BIA/Henrik/Marmonet/BMCR_tracer/BMCR_img_data/A8aD-R01_0048-TT31/3D_stacks_small/anterograde_tracer_positive_voxels.nii.gz');
 
-%tracer1 = uint8(tracer1);    % single
-%tracer2 = uint8(tracer2);  
-%tracer1 = tracer1/max(tracer1,[] ,'all');
-%tracer2 = tracer2/max(tracer2,[] ,'all');
 
 brain = brain/max(brain,[] ,'all');
 calb2_sub = repmat(calb2,1);
 calb2_sub(region_mask<1) = 0;
 pvalb_sub = repmat(pvalb,1);
 pvalb_sub(region_mask<1) = 0;
-%pvalb_sub = pvalb_sub/max(pvalb_sub,[],'all');
 drd1_sub = repmat(drd1,1);
 drd1_sub(region_mask<1) = 0;
 slc6a3_sub = repmat(slc6a3,1);
-%slc6a3_sub = slc6a3_sub/max(slc6a3_sub,[],'all');
 slc6a3_sub(region_mask<1) = 0;
 th_sub = repmat(th,1);
 th_sub(region_mask<1) = 0;
@@ -164,7 +116,6 @@ V(:,:,:,3) = V(:,:,:,3) + B*0.05;
 V(:,:,:,2) = V(:,:,:,2) + B*0.05; 
 V(:,:,:,1) = V(:,:,:,1) + B*0.05; 
 V(tracer1>0 & slc6a3_sub>0) = 65535;
-%V(tracer1>0 & pvalb_sub>0) = 65535;
 V(tracer1>0 & drd1_sub>0) = 65535;
 
 h = volshow(V);
@@ -184,7 +135,6 @@ frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/drd1_slc6a3_tracer_ventral.png');
 
 % medial view
-%viewer.CameraPosition=single([1.8176717e+02,6.2098297e+02,1.6670428e+02]);
 load_viewer_settings(viewer, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 %save_viewer_settings(viewer,'/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 frame = getframe(viewer.Parent);
@@ -201,7 +151,6 @@ V(:,:,:,3) = V(:,:,:,3) + B*0.07;
 V(:,:,:,2) = V(:,:,:,2) + B*0.07; 
 V(:,:,:,1) = V(:,:,:,1) + B*0.07; 
 V(tracer1>0 & slc6a3_sub>0) = 65535;
-%V(tracer1>0 & pvalb_sub>0) = 65535;
 V(tracer1>0 & drd1_sub>0) = 65535;
 
 h = volshow(V);
@@ -281,7 +230,6 @@ viewer.BackgroundColor="white";
 viewer.BackgroundGradient="off";
 
 % anterior view
-%viewer.CameraPosition=single([1.0499543e+03,2.7525198e+02,-81.3529816]);
 load_viewer_settings(viewer, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/anterior_view.mat');
 %save_viewer_settings(viewer,'/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/anterior_view.mat')
 frame = getframe(viewer.Parent);
@@ -294,7 +242,6 @@ frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/drd1_tracer_ventral.png');
 
 % medial view
-%viewer.CameraPosition=single([1.8176717e+02,6.2098297e+02,1.6670428e+02]);
 load_viewer_settings(viewer, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 %save_viewer_settings(viewer,'/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 frame = getframe(viewer.Parent);
@@ -315,13 +262,9 @@ V = zeros([size(tracer1), 3]);
 V(:,:,:,2) = slc6a3_sub; 
 V(:,:,:,1) = tracer1; 
 B = bwperim(brain)*255;
-%V(:,:,:,3) = (V(:,:,:,2)+V(:,:,:,1))/2 + B*0.1; 
 V(:,:,:,2) = V(:,:,:,2) + B*0.05; 
 V(:,:,:,1) = V(:,:,:,1) + B*0.05; 
 V(tracer1>0 & slc6a3_sub>0) = 65535;
-%V(tracer1>0 & slc6a3_sub>0) = max(tracer1, [], 'all');
-%V(slc6a3_sub>0 & drd1_sub>0) = max(tracer1, [], 'all');%max(max(slc6a3_sub,[],'all'), max(drd1_sub,[],'all'));
-%V = min(V, 1);  % Ensure values stay within [0, 1]
 
 h = volshow(V);
 viewer = h.Parent;
@@ -338,7 +281,6 @@ frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/slc6a3_tracer_ventral.png');
 
 % medial view
-%viewer.CameraPosition=single([1.8176717e+02,6.2098297e+02,1.6670428e+02]);
 load_viewer_settings(viewer, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/slc6a3_tracer_medial.png');
@@ -361,9 +303,6 @@ B = bwperim(brain)*255;
 V(:,:,:,2) = V(:,:,:,2) + B*0.05; 
 V(:,:,:,3) = V(:,:,:,3) + B*0.05; 
 V(drd1_sub>0 & slc6a3_sub>0) = 255;
-%V(tracer1>0 & slc6a3_sub>0) = max(tracer1, [], 'all');
-%V(slc6a3_sub>0 & drd1_sub>0) = max(tracer1, [], 'all');%max(max(slc6a3_sub,[],'all'), max(drd1_sub,[],'all'));
-%V = min(V, 1);  % Ensure values stay within [0, 1]
 
 h = volshow(V);
 viewer = h.Parent;
@@ -380,47 +319,6 @@ frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/slc6a3_drd1_ventral.png');
 
 % medial view
-%viewer.CameraPosition=single([1.8176717e+02,6.2098297e+02,1.6670428e+02]);
 load_viewer_settings(viewer, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/medial_view.mat');
 frame = getframe(viewer.Parent);
 imwrite(frame.cdata, '/home/username/shimogori/shimogori_adult/postprocessing/vis/TRACER/slc6a3_drd1_medial.png');
-
-
-%%
-
-
-% initialize AlphaData with full transparency
-%Adata = zeros(size(tracer));
-% make V2 semi-transparent, but only where V1 is not present
-%Adata(seg2 > 200 & seg1 > 200) = 0.8;
-%Adata(seg2 > 0 & seg1 == 0) = 0.01;
-% ensure V1 remains fully opaque
-%Adata(tracer > 0) = .5;
-%Adata(seg3 > 0) = .5;
-%Adata(tracer > 0 & seg3 > 0) = 0.8;
-
-%viewer = viewer3d(BackgroundColor="white", ...
-%    GradientColor=[0.5 0.5 0.5],Lighting="on")
-
-
-
-if false
-    brain = 1-brain;
-    b = volshow(brain);
-    b.AlphaData = ones(size(brain))*0.01;
-end
-
-if false
-    % Create sample 3D data
-    data1 = rand(20, 20, 20);  % First volume
-    data2 = rand(20, 20, 20);  % Second volume
-    
-    % Create a figure
-    figure;
-    
-    % Show the first volume
-    h1 = volshow(data1);
-    % Set the transparency for the first volume
-    h1.AlphaData = 0.5 * ones(size(data1));  % Adjust alpha for volume 
-end
-

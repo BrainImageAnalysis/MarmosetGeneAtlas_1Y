@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/
@@ -52,10 +46,6 @@ if true; then
                 -c [1000x1000x1000, 1.e-50, 1000] \
                 -s 4x4x4 \
                 -f 16x8x4
-                
-                #-c [1000x1000x1000, 1.e-50, 1000] \
-                #-s 1x1x1\
-                #-f 8x4x2
 
 fi
 
@@ -71,7 +61,6 @@ if true; then
                 -r $BF \
                 -n Linear \
                 -t ${POSTTRAFO}Composite.h5 --default-value 1
-                #-t ${POSTTRAFO}Composite.h5 --default-value 0
 
         
 fi

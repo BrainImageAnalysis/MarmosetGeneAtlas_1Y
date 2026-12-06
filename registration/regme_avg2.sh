@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/
@@ -40,26 +34,6 @@ echo "POSTTRAFO:" $POSTTRAFO
 echo "PRETRAFO:" $PRETRAFO
 MOVE=$BL1
 
-
-if false; then
-
-
-
-     ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=10 \
-                /disk/soft//ANTS/bin/antsRegistration -d 2 -v 1  \
-                --float 1 \
-                --write-composite-transform 1 \
-                  --initial-moving-transform $PRETRAFO \
-                -o [$POSTTRAFO] \
-                --transform Affine[ 0.1 ] \
-                -m Mattes[$FIL,$MOVE,1] \
-                -m Mattes[$BL0,$MOVE,1] \
-                -m Mattes[$BL2,$MOVE,1] \
-                -c [500x250x200x100, 1.e-50, 1000] \
-                -s 1x1x1x1\
-                -f 16x8x4x2
-
-fi
 
 if true; then
 
@@ -115,13 +89,7 @@ fi
            #     -s 4x4x4x2\                                  # --smoothing-sigmas, Gaussian kernel SD values
            #     -f 16x8x4x2                                  # --shrink-factors, hierarchical steps will have resolutions divided by these factors
 
-#fi
 
-
-
-#if true; then
-#        OUT=${output_dir}/${FNAME}.nii.gz
-#        echo "OUT: " $OUT
 #        /disk/soft//ANTS/bin/antsApplyTransforms -v 1 -d 2 \
 ###        --float 1 \
   #              -i $MOVE \                                  # input or moving image

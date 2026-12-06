@@ -39,7 +39,7 @@ def get_gene_list():
 def train_test_split(image_matched_cmps, label_matched_cmps):
     print('in train_test_split ..............................................')
     indices = np.random.permutation(len(image_matched_cmps))
-    split = int(len(image_matched_cmps)*0.8)  # 0.9
+    split = int(len(image_matched_cmps)*0.8)
     train_idx, test_idx = indices[:split], indices[split:]
 
     # do splits

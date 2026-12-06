@@ -1,5 +1,5 @@
-"""Visium patch -> BMCR mapping using the user's Slicer registrations (registration/ folders, 2023) and the
-pipeline subject->BMCR warp. No registration is redone.
+"""Visium patch -> BMCR mapping using the manual 3D Slicer registrations (registration/ folders) and the
+pipeline subject->BMCR warp. No registration is computed here.
 
 Chain for one patch:
   spot fullres px -> lowres px (x tissue_lowres_scalef) -> Slicer move coords (x move.nii.gz spacing, row->i, col->j)
@@ -85,11 +85,11 @@ ALL_PATCHES = sorted(d for d in os.listdir(SPATIAL) if d[:1] in '34' and os.path
 class Patch:
     """One registered Visium patch.
 
-    PFC patches (42xx): fixed.nii.gz is Onishi's PFC Nissl after the user's Slicer registration to R08_0478
+    PFC patches (42xx): fixed.nii.gz is Onishi's PFC Nissl after the manual Slicer registration to R08_0478
     img_10000 (0mappfcnissl_to_0478marm-aligned_space/moved.nii.gz; same physical frame as img_10000: origin 0,
     spacing 1, verified by overlay). So their fixed coordinates are R08_0478 section 0 coordinates. The symlinks
     point at an unmounted server path; the mounted copy is used. 4265's 0readme also lists img_11068, but its
-    fixed.nii.gz is the PFC image, so section 0 is used (confirmed by the user).
+    fixed.nii.gz is the PFC image, so section 0 is used.
     3847: the fixed image is fixed_subject.nii.gz. 3849: only Transform_1.mat (ITK MATLAB v4); Transform_1.mat matches
     the landmarks (fixed->moving), 'Transform_1 (-).mat'/.h5 is its inverse.
     """

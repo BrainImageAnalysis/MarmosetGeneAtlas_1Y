@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Quality-filtered re-analysis: keep only maps whose own left/right symmetry is good.
+Quality-filtered analysis: keep only maps whose own left/right symmetry is good.
 
 Rationale: the left hemisphere vs mirrored right hemisphere of ONE map (L/R Dice) measures map
 quality without using the other animal, so it can be used as an inclusion criterion without
@@ -27,7 +27,7 @@ import duplicate_gene_consistency as base  # noqa: E402
 OUT = base.OUT_DEFAULT
 OUT_F = os.path.join(OUT, 'lr_filtered')
 LR_CSV = os.path.join(OUT, 'lr_all_maps.csv')
-THRESH = (0.3, 0.4, 0.5)          # sensitivity; main criterion chosen from the distribution, see README
+THRESH = (0.3, 0.4, 0.5)          # sensitivity; main criterion chosen from the distribution
 _G = {}
 
 

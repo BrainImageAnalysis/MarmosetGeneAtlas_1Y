@@ -15,13 +15,6 @@ ants.apply_transforms = myapply
 
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
 
-    if False:
-        MOVE = ants.image_read(MOVE_N)
-        FIXED = ants.image_read(FIXED_N)
-        BL0 = ants.image_read(BL0_N)
-        BL2 = ants.image_read(BL2_N)
-        BLFIL = ants.image_read(BLFIL_N)
-    
     if True:
         MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
         FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
@@ -49,8 +42,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
                                   verbose=False)
 
     ants.image_write(warped2, OUT)
-    
-    #bl_ants.plot(overlay=warped2, overlay_alpha=0.3)
 
     print('saved:',OUT)
     

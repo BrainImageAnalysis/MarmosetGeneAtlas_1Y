@@ -15,9 +15,10 @@ voxels (either map); the sagittal slice is taken from the left hemisphere. Right
 
 Reads outputs/*.csv written by duplicate_gene_consistency.py + volume_matched_metrics.py.
 
---lr-min T  (2026-11-20): keep only maps whose own L/R Dice (outputs/lr_all_maps.csv, lr_quality_filter.py) is
-            >= T, in the same-gene pairs, the null and the L/R reference alike; the null is further restricted to
-            the animal pairs that still have a duplicate. Writes to figures/lr_filtered_<T>/ (originals untouched).
+--lr-min T  keep only maps whose own L/R Dice (outputs/lr_all_maps.csv, lr_quality_filter.py) is >= T, in the
+            same-gene pairs, the null and the L/R reference alike; the null is further restricted to the animal
+            pairs that still have a duplicate. Writes to figures/lr_filtered_<T>/ (the unfiltered figures in
+            figures/ are not overwritten).
 Array axes (checked with atlas label centroids): axis0 low = left, axis1 low = posterior, axis2 low = ventral.
 """
 import argparse, os, sys

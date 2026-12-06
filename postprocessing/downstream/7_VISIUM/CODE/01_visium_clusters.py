@@ -1,8 +1,8 @@
-"""Reproduce the Visium clustering of get_visium_clusters.ipynb (sample 3922 AuA1) and save labels + markers.
+"""Reproduce the Visium clustering of the published figure (sample 3922 AuA1) and save labels + markers.
 
-Same steps as the notebook: normalize_total -> log1p -> HVG (seurat, 2000) -> PCA (50) -> neighbors -> leiden (res 1).
-Leiden labels are not reproducible across scanpy/igraph versions, so the 2025 labels cannot be recovered exactly.
-A settings sweep (arpack/covariance_eigh x res 1.0-1.2) was run; covariance_eigh + res 1.1 gives 10 clusters like the
+Steps: normalize_total -> log1p -> HVG (seurat, 2000) -> PCA (50) -> neighbors -> leiden.
+Leiden labels are not reproducible across scanpy/igraph versions, so the labels of the figure cannot be recovered
+exactly. Of the settings arpack/covariance_eigh x res 1.0-1.2, covariance_eigh + res 1.1 gives 10 clusters like the
 figure, with 6 of the 7 figure pairs keeping their number (c0 PRKCD, c1 CPLX3, c2 ETV1, c3 PVALB, c4 PDE10A, c6 CRYAB).
 Downstream, clusters are matched to the figure by marker gene (the cluster where that gene is most enriched), so the
 cluster-level metric does not depend on the label numbers. The main concordance measure is cluster-free.

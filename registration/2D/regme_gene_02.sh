@@ -8,12 +8,6 @@
 echo $HOSTNAME 
 
 
-#STATE=0; for SID in {1001..1090};do sbatch --export=ALL,SID=$SID,STATE=$STATE regme_avg.sh;done;
-#c
-#%%
-#MID=$1
-
-
 
 current=$STATE
 output_dir=${ODIR}/img/
@@ -59,13 +53,6 @@ if true; then
                 -c [1000x1000x1000x100, 1.e-50, 1000] \
                 -s 4x4x4x2\
                 -f 16x8x4x2
-
-
-#-c [1000x500x250x200x100, 1.e-8, 20] \
-#                -s 1x1x1x1x1\
-#                -f 32x16x8x4x2
-
-#                -m Mattes[$FIL,$MOVE,1] \
 
 fi
 

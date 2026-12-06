@@ -1,8 +1,8 @@
-# CGE gene exclusions (2026-11-26): one ISH stack per gene. For each of the 9 genes imaged in two marmosets,
+# CGE gene exclusions: one ISH stack per gene. For each of the 9 genes imaged in two marmosets,
 # the stack NOT marked "better" in postprocessing/202411_done_genes_duplicates.txt is excluded from the CGE analysis.
 # IAPP: 475-2 kept (weak staining); 469-7 excluded (very little staining, false positives from tissue processing).
 # Format: one path per line, as in postprocessing/202402_done_genes.txt; "#" starts a comment. Used by cge_core.gene_exclusion_mask().
-# Set CGE_GENE_EXCLUDE=none to reproduce the v2 analysis (all 237 stacks).
+# Set CGE_GENE_EXCLUDE=none to exclude nothing (all 237 stacks are used).
 /disk/charissa/ISH_reg_pipeline/data/R08_0472/out_seg/12_gene    # CACNG7_1Y_472-12
 /disk/charissa/ISH_reg_pipeline/data/R08_0686/out_seg/02_gene    # CALCR_1Y_686-2
 /disk/charissa/ISH_reg_pipeline/data/R08_0472/out_seg/08_gene    # CDH2_1Y_472-8

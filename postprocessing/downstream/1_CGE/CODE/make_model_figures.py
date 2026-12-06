@@ -1,19 +1,20 @@
-"""Decay-model figures for the CGE supplement, redrawn 2026-11-25 (manuscript style: Arial 6-8 pt, text kept as text).
+"""Decay-model figures for the CGE supplement (manuscript style: Arial 6-8 pt, text kept as text).
 
 Run:
     cd 1_CGE/CODE
     ~/.venvs/shimogori-cge/bin/python make_model_figures.py
 
 Reads only saved outputs (nothing is refitted except the curves drawn, which use the same cge_core.fit_model as the
-pipeline): OUTPUTS/REVISION2026_v2_fullvox_ninit5/cache/anat_stpt300.npz and <parcellation>/tables/T2_model_comparison.csv.
+pipeline): RESDIR/cache/anat_stpt300.npz and RESDIR/<parcellation>/tables/T2_model_comparison.csv
+(RESDIR = OUTPUTS/onestack; the environment variable CGE_RESDIR overrides).
 
-Writes (new folder; existing figures are not touched), png 600 dpi + svg + pdf:
-    VIS/REVISION2026_v2_fullvox_ninit5/model_comparison_2026-11-25/
-      S6_model_comparison_v2     all eight decay models: (a) fits over the parcel pairs, (b) ΔAIC and ΔQAIC
-      supp_cge_models_panel      the three models kept in the text: (a) fits, (b) residuals of the 20 binned means
-      supp_cge_models_qaic_v2    ΔQAIC of the three models across boundary-respecting parcellations, relative to the
-                                 best of the three (F4 was relative to the best of all eight; identical wherever one of
-                                 the three was best overall)
+Writes, png 600 dpi + svg + pdf:
+    VIS/onestack/model_comparison/   (CGE_FIGDIR overrides VIS/onestack)
+      S6_model_comparison_eight_models    all eight decay models: (a) fits over the parcel pairs, (b) ΔAIC and ΔQAIC
+      supp_cge_models_panel               the three models kept in the text: (a) fits, (b) residuals of the 20 binned means
+      supp_cge_models_qaic_three_models   ΔQAIC of the three models across boundary-respecting parcellations, relative to the
+                                          best of the three (F4 of make_figures.py is relative to the best of all eight;
+                                          identical wherever one of the three is best overall)
 Naming: the distance model A d^-γ + f0 is called "power-law decay" throughout, to keep it apart from the power-law
 (allometric) scaling of λ with brain size in Fig. 3b.
 """
@@ -32,8 +33,8 @@ sys.path.insert(0, HERE)
 import cge_core as cg                                          # noqa: E402
 
 ROOT1 = os.path.normpath(os.path.join(HERE, '..')) + '/'
-OUTV2 = os.environ.get('CGE_OUTV2', ROOT1 + 'OUTPUTS/REVISION2026_v3_onestack')   # (2026-11-26) v3; v2 kept
-OUT = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/REVISION2026_v3_onestack') + '/model_comparison'   # (2026-11-26) v3
+RESDIR = os.environ.get('CGE_RESDIR', ROOT1 + 'OUTPUTS/onestack')   # results folder of the pipeline
+OUT = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/onestack') + '/model_comparison'
 PRIMARY = 'anat_stpt300'
 PRIM = dict(norm='gene_z', pca_var=None)
 MM = 1 / 25.4
@@ -83,11 +84,11 @@ def letter(ax, s, dx=-0.13):
 
 
 def data():
-    d = dict(np.load(f'{OUTV2}/cache/{PRIMARY}.npz', allow_pickle=True))
+    d = dict(np.load(f'{RESDIR}/cache/{PRIMARY}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **PRIM)
     dd, cc, _ = cg.pairs(C, cg.centroid_distances(d['comw']))
     fits = {m: cg.fit_model(dd, cc, m) for m in ALL}
-    T2 = pd.read_csv(f'{OUTV2}/{PRIMARY}/tables/T2_model_comparison.csv').set_index('model')
+    T2 = pd.read_csv(f'{RESDIR}/{PRIMARY}/tables/T2_model_comparison.csv').set_index('model')
     lam = fits['exp3']['theta']
     assert abs(lam - T2.loc['exp3', 'theta']) < 1e-6, (lam, T2.loc['exp3', 'theta'])   # same fit as the pipeline
     return dd, cc, fits, T2
@@ -129,7 +130,7 @@ def fig_S6(dd, cc, fits, T2):
                       Patch(color='#525252', label='ΔQAIC (dependence-corrected)')],
              loc='lower right', bbox_to_anchor=(1.0, 1.0), ncol=1, borderaxespad=0.2, handlelength=1.2)
     letter(b, 'b', -0.62); b.texts[-1].set_y(1.16)
-    save(fig, 'S6_model_comparison_v2')
+    save(fig, 'S6_model_comparison_eight_models')
 
 
 def fig_panel(dd, cc, fits):
@@ -150,8 +151,8 @@ def fig_panel(dd, cc, fits):
 
 
 def fig_qaic():
-    names = [n for n in ORDER if os.path.exists(f'{OUTV2}/{n}/tables/T2_model_comparison.csv')]
-    Q = pd.DataFrame({n: pd.read_csv(f'{OUTV2}/{n}/tables/T2_model_comparison.csv').set_index('model')['QAIC'] for n in names}).T
+    names = [n for n in ORDER if os.path.exists(f'{RESDIR}/{n}/tables/T2_model_comparison.csv')]
+    Q = pd.DataFrame({n: pd.read_csv(f'{RESDIR}/{n}/tables/T2_model_comparison.csv').set_index('model')['QAIC'] for n in names}).T
     D = Q[KEPT].sub(Q[KEPT].min(axis=1), axis=0)
     fig, ax = plt.subplots(figsize=(180 * MM, 62 * MM))
     fig.subplots_adjust(left=0.07, right=0.99, top=0.88, bottom=0.36)
@@ -164,8 +165,8 @@ def fig_qaic():
     ax.set_xticks(x); ax.set_xticklabels([NICE[n] for n in D.index], rotation=35, ha='right')
     ax.set_ylabel('ΔQAIC (0 = best of the three)')
     ax.legend(loc='upper left', ncol=3, bbox_to_anchor=(0, 1.13), borderaxespad=0)
-    save(fig, 'supp_cge_models_qaic_v2')
-    D.round(3).to_csv(f'{OUT}/supp_cge_models_qaic_v2_values.csv')
+    save(fig, 'supp_cge_models_qaic_three_models')
+    D.round(3).to_csv(f'{OUT}/supp_cge_models_qaic_three_models_values.csv')
     return D
 
 

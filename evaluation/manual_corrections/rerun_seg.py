@@ -1,26 +1,25 @@
 #!/usr/bin/env python
 """Segmentation of registered 2D ISH slices -> 2D probability maps -> subject stack -> BMCR, into a NEW folder tree.
 
-Re-implements, step by step, how the published maps were made in Sep-Oct 2024 (see SEGMENTATION_PIPELINE.md, next
-to this script, for the evidence and the open points). Nothing existing is ever overwritten.
+Follows, step by step, how the published maps were made. Nothing existing is ever overwritten.
 
   infer    50 models (10 families x 5 folds) on out/<cmp>/3/rgb/imgRGB_*.nii.gz  -> models/<family>/<model>/img_<X>
            (published: ISH_reg_pipeline/segs2024/<family>/<model>/<MID>[-_]<cmp>_state{2,3}/)
   average  plain mean of the 50 model outputs                                   -> prob/imgRGB_<X>
            (published: segs2024/0probabilities/<MID>/<cmp>_state3/)
-  stack    3D/img_unmasked.nii.gz  (registration/3D/ISH_3D_recon_adult-3D_2024.ipynb cell 3)
-           3D/img.nii.gz           (2D tissue mask, segmentation/postprocessing/mask_segs_using_tissue_from_genestack cells 23/25)
+  stack    3D/img_unmasked.nii.gz  (registration/3D/ISH_3D_recon_adult-3D.ipynb cell 3)
+           3D/img.nii.gz           (2D tissue mask, segmentation/postprocessing/mask_segs_using_tissue_from_genestack cells 21/23)
            3D/subject_map.nii.gz   (= PROCESSED/by_gene_all*/<GENE>/subject_map.nii.gz = out/stacks/<cmp>_state3_map-20250128)
   bmcr     3D/zimg3D_BMCR.nii.gz            (registration/3D/map2BMCR_4segs.py, warp INR/stack; without an INR warp
                                              the backlit's ANTs composite, ants_bl3d.py, e.g. R08_0457)
            3D/zimg3D_BMCR_unmasked.nii.gz   (rescaled to max 255)
            3D/zimg3D_BMCR_beforeclean.nii.gz (template mask, < 0.15 -> 0)
-           3D/img3D_BMCR.nii.gz             (= PROCESSED/by_gene_all*/<GENE>/bmcr_map.nii.gz; mask notebook cell 8)
+           3D/img3D_BMCR.nii.gz             (= PROCESSED/by_gene_all*/<GENE>/bmcr_map.nii.gz; mask notebook cell 7)
   run      infer + average + stack + bmcr
   compare  every stage that exists vs the published file, plus a check of the published 0probabilities against the
            mean of the published model outputs (finds slices that were edited by hand, manual_threshold_segs.ipynb)
 
-Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun2026_noslurm/, the same root as rerun_2d.py):
+Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun_noslurm/, the same root as rerun_2d.py):
   <root>/<MID>/out/<cmp>/3/rgb/                 input (written by: rerun_2d.py register --states 3 --channels)
   <root>/<MID>/out_seg/<cmp>/models|prob|3D/    outputs for that input
   With --input published the input is the published ISH_reg_pipeline_data/<MID>/out/<cmp>/3/rgb/ and the outputs go to
@@ -39,7 +38,7 @@ SEGS = os.environ.get("SHIMO_SEGS", MNT + "ISH_reg_pipeline_segs2024/")         
 INR = os.environ.get("SHIMO_INR", MNT + "skibbe_database/ISH/")                    # <MID>/INR/stack/warp_g.tar.gz
 TEMPLATE = os.environ.get("SHIMO_TEMPLATE", MNT + "skibbe_database/template/STPT/new_ref_bl.nii")
 REPO = os.environ.get("SHIMO_REPO", os.path.normpath(os.path.join(HERE, "..", "..")) + "/")
-ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun2026_noslurm/")
+ROOT = os.environ.get("SHIMO_RERUN_ROOT", MNT + "ISH_reg_pipeline_rerun_noslurm/")
 REF_AVG = os.environ.get("SHIMO_REF_AVG", REPO + "gene_avg_sym_2024_resliced.nii.gz")  # = /disk/charissa/ISH_reg_pipeline/ref/
 TISSUE_MASKS = DATA + "2d_reg_tissue_masks/"
 PROTECTED = [DATA, SEGS, MNT + "PROCESSED/", MNT + "ISH_reg_pipeline_raw/", MNT + "shimogori_adult_pngs/"]
@@ -80,7 +79,7 @@ FAMILIES = {
          "20230817_charunet_3d_diceloss_epochs_800_fold_2", "20230817_charunet_3d_diceloss_epochs_800_fold_3",
          "20230817_charunet_3d_diceloss_epochs_800_fold_4"], 1),
 }
-RANDOM_FAMILIES = ("unet2d", "unet3d", "charunet")   # random ColorJitter/GaussianBlur at inference in 2024
+RANDOM_FAMILIES = ("unet2d", "unet3d", "charunet")   # random ColorJitter/GaussianBlur at inference
 
 
 # ----------------------------------------------------------------------------------------------- safety, paths
@@ -142,7 +141,7 @@ def write_run_json(od, **kw):
 # ----------------------------------------------------------------------------------------------- models
 def build_model(kind):
     import torch.nn as nn, torch
-    if kind == "contrastive":   # segmentation/contrastive_learning/INFERENCE/202406_inference_n1.py
+    if kind == "contrastive":   # segmentation/contrastive_learning/INFERENCE/inference_n1.py
         def cbr(i, o):
             return nn.Sequential(nn.Conv2d(i, o, 3, 1, padding="same", bias=True), nn.BatchNorm2d(o), nn.LeakyReLU())
 
@@ -178,7 +177,7 @@ def build_model(kind):
                 b = s.encoder(x)
                 return b, s.decoder(b)
         return SegModel()
-    if kind == "charunet":     # segmentation/20240207_flexunet2_akacharunet_inference_dict-Copy1.ipynb cells 25-26
+    if kind == "charunet":     # segmentation/flexunet2_akacharunet_inference_dict.ipynb cells 22-23
         def c333(i, o):
             return nn.Sequential(nn.Conv3d(i, o, (3, 3, 3), (1, 1, 1), padding=(0, 1, 1)), nn.BatchNorm3d(o), nn.ReLU(inplace=True))
 
@@ -229,7 +228,7 @@ def load_models(family, device):
         ck = torch.load(f[0], map_location="cpu")
         m = build_model(kind)
         m.load_state_dict(ck["model_state_dict"] if kind == "contrastive" else ck)
-        # NO m.eval(): none of the 2024 runs called it, so BatchNorm used the statistics of each input (this matters
+        # NO m.eval(): the published runs did not call it, so BatchNorm uses the statistics of each input (this matters
         # for the contrastive models and charUNet; MONAI UNet/SwinUNETR use instance/layer norm and are unaffected).
         models[mid_] = (m.to(device), f[0])
     return models
@@ -250,8 +249,8 @@ def load_stack_float(fs):
 
 
 def histogram_matching(st, ministack_size=7):
-    """histogram_matching() from the 2024 notebooks, unchanged. Note: for the first 3 slices `this` stays 3, so
-    slices 0, 1 and 2 all receive the matched image of slice 3 (that is what the published outputs were made from)."""
+    """histogram_matching() of the inference notebooks. For the first 3 slices `this` stays 3, so slices 0, 1 and 2
+    all receive the matched image of slice 3 (as in the published outputs)."""
     import numpy as np, torch
     from skimage.exposure import match_histograms
     import torchvision.transforms as T
@@ -279,7 +278,7 @@ def augm():
 
 def ministacks(kind, st):
     """make_ministacks_nolabels() of each notebook (st: (n, 3, H, W) torch). One random augmentation per slice,
-    shared by the 5 folds, as in 2024."""
+    shared by the 5 folds, as in the published run."""
     import torch
     A, n, out = augm(), st.shape[0], []
     for i in range(n):
@@ -352,7 +351,7 @@ def cmd_infer(a):
                 if kind in ("contrastive", "swin2d"):
                     im = tt(rfn.structured_to_unstructured(np.asanyarray(nibo.dataobj)))[None].to(dev)
                 elif kind == "charunet":
-                    im = stack_in[0 if t == 0 else t - 1][None].to(dev)   # the 2024 run used ministack t-1 (= slices t-1, t, t+1)
+                    im = stack_in[0 if t == 0 else t - 1][None].to(dev)   # ministack t-1 (= slices t-1, t, t+1), as in the published run
                 else:
                     im = stack_in[t][None].to(dev)
                 for m in need:
@@ -415,7 +414,7 @@ def cmd_average(a):
 
 # ----------------------------------------------------------------------------------------------- stack
 def save_uint8_like(arr, path, affine, header=None):
-    """Save a float volume the way the notebooks did (nibabel picks the uint8 scaling)."""
+    """Save a float volume the way the notebooks do (nibabel picks the uint8 scaling)."""
     import numpy as np, nibabel as nib
     ni = nib.Nifti1Image(arr, affine, header)
     ni.set_data_dtype(np.uint8)
@@ -431,7 +430,7 @@ def cmd_stack(a):
     od = f"{out}3D/"; os.makedirs(od, exist_ok=True)
     P = [nib.load(f).get_fdata(dtype=np.float32) for f in fs]
     n, zm = len(P), 20
-    # 1. img_unmasked: ISH_3D_recon_adult-3D_2024.ipynb cell 3 (reversed order, rot90 k=3, 20 copied slices each end)
+    # 1. img_unmasked: ISH_3D_recon_adult-3D.ipynb cell 3 (reversed order, rot90 k=3, 20 copied slices each end)
     v = np.zeros([P[0].shape[1], n + 2 * zm, P[0].shape[0]], dtype=np.uint8)
     for fi, t in enumerate(P):
         t = np.clip(t, 0, 1)
@@ -442,9 +441,9 @@ def cmd_stack(a):
     ni = nib.Nifti1Image(v, affine=mat)
     ni.header["cal_min"], ni.header["cal_max"], ni.header["scl_slope"], ni.header["scl_inter"] = 0, 1, 1 / 255.0, 0
     nib.save(ni, new_file(od + "img_unmasked.nii.gz"))
-    # 2. img: 2D tissue mask (mask_segs_using_tissue_from_genestack.ipynb cells 23/25)
+    # 2. img: 2D tissue mask (mask_segs_using_tissue_from_genestack.ipynb cells 21/23)
     # R08_0451's mask only for the marmosets that use R08_0451's backlit; a marmoset with its own backlit but no mask
-    # (R08_0457) gets no img.nii.gz rather than another animal's mask (2026-11-25). img.nii.gz is not used by bmcr.
+    # (R08_0457) gets no img.nii.gz rather than another animal's mask. img.nii.gz is not used by bmcr.
     mk_mid = a.mid if os.path.exists(f"{TISSUE_MASKS}{a.mid}/01_backlit_state10.npy") else (
         "R08_0451" if a.mid in NO_OWN_BACKLIT else None)
     mk = np.load(f"{TISSUE_MASKS}{mk_mid}/01_backlit_state10.npy") if mk_mid else np.zeros(0)
@@ -453,8 +452,8 @@ def cmd_stack(a):
     if mk_mid is None:
         print(f"  img.nii.gz NOT made: no 2D tissue mask {TISSUE_MASKS}{a.mid}/ for this marmoset.")
     elif mk.shape != seg.shape:
-        print(f"  img.nii.gz NOT made: tissue mask {mk_mid} has shape {mk.shape}, stack {seg.shape} (the 2024 notebook "
-              f"skipped the mask for R00_0329). Decide by hand.")
+        print(f"  img.nii.gz NOT made: tissue mask {mk_mid} has shape {mk.shape}, stack {seg.shape} (the mask notebook "
+              f"skips the mask for R00_0329). Decide by hand.")
     else:
         sm = np.copy(seg); sm[mk == True] = 0; sm[sm < 0.15] = 0; sm = sm / sm.max()
         nib.save(nib.Nifti1Image(sm, un.affine, un.header), new_file(od + "img.nii.gz"))
@@ -485,7 +484,7 @@ def cmd_bmcr(a):
     else:
         warp_f = f"{INR}{tm}/{a.warp}"
         warp = torch.load(warp_f)
-        # 1. map2BMCR_4segs.py (the 2024 run was in RGB mode and wrote 3 identical channels; this writes one)
+        # 1. map2BMCR_4segs.py (the published run used RGB mode and wrote 3 identical channels; this writes one)
         for i, s in enumerate(fs):
             t = torch.tensor(nib.load(s).get_fdata(dtype=np.float32))
             if i == 0:
@@ -507,7 +506,7 @@ def cmd_bmcr(a):
     ref2 = binary_dilation(np.asanyarray(nib.load(REF_AVG).dataobj) < 200)
     b = u.astype(np.float64); b[~ref2] = 0; b[b < 0.15 * 255] = 0; b = np.round(b / b.max() * 255).astype(np.uint8)
     save_u8_slope(b, od + "zimg3D_BMCR_beforeclean.nii.gz")
-    # 4. clean (mask notebook cell 8) on the 0..1 values: mask again, < 0.38 -> 0, / max
+    # 4. clean (mask notebook cell 7) on the 0..1 values: mask again, < 0.38 -> 0, / max
     bc = nib.load(od + "zimg3D_BMCR_beforeclean.nii.gz")
     x = np.copy(np.asanyarray(bc.dataobj)).astype(np.float64); x[~ref2] = 0; x[x < 0.38] = 0; x = x / x.max()
     nib.save(nib.Nifti1Image(x, bc.affine, bc.header), new_file(od + "img3D_BMCR.nii.gz"))
@@ -529,15 +528,15 @@ def _load(p):
     return x.astype(np.float64)
 
 
-def _diff(mine, pub, y=None):
+def _diff(rerun, pub, y=None):
     import numpy as np
     if y is None:
         if not os.path.exists(pub):
             return dict(published="missing")
         y = _load(pub)
-    x = _load(mine)
+    x = _load(rerun)
     if x.shape != y.shape:
-        return dict(shape_mine="x".join(map(str, x.shape)), shape_published="x".join(map(str, y.shape)))
+        return dict(shape_rerun="x".join(map(str, x.shape)), shape_published="x".join(map(str, y.shape)))
     d = np.abs(x - y)
     return dict(max_absdiff=float(d.max()), mean_absdiff=float(d.mean()), pct_gt_0p01=float((d > 0.01).mean() * 100))
 
@@ -563,19 +562,19 @@ def cmd_compare(a):
         for (fam, m), d in pubdir.items():
             if d and os.path.exists(f"{d}img_{x}.nii.gz"):
                 pub_models[(fam, m)] = _load(f"{d}img_{x}.nii.gz")
-            mine = f"{out}models/{fam}/{m}/img_{x}.nii.gz"
-            if os.path.exists(mine):
-                r = dict(stage="model", family=fam, model=m, file=os.path.basename(mine))
-                r.update(_diff(mine, "", pub_models[(fam, m)]) if (fam, m) in pub_models else dict(published="missing"))
+            rerun = f"{out}models/{fam}/{m}/img_{x}.nii.gz"
+            if os.path.exists(rerun):
+                r = dict(stage="model", family=fam, model=m, file=os.path.basename(rerun))
+                r.update(_diff(rerun, "", pub_models[(fam, m)]) if (fam, m) in pub_models else dict(published="missing"))
                 rows.append(r)
-        # is the published 0probabilities the mean of the published model outputs? (no: edited by hand)
+        # published 0probabilities minus the mean of the published model outputs (not 0: edited by hand)
         if os.path.exists(f"{pp}imgRGB_{x}.nii.gz"):
             ref = _load(f"{pp}imgRGB_{x}.nii.gz")
             if len(pub_models) == 50:
                 edits[x] = float(np.abs(np.mean([pad_to(p.astype(np.float32), ref.shape) for p in pub_models.values()], 0) - ref).max())
-            mine = f"{out}prob/imgRGB_{x}.nii.gz"
-            if os.path.exists(mine):
-                r = dict(stage="prob", file=os.path.basename(mine)); r.update(_diff(mine, "", ref))
+            rerun = f"{out}prob/imgRGB_{x}.nii.gz"
+            if os.path.exists(rerun):
+                r = dict(stage="prob", file=os.path.basename(rerun)); r.update(_diff(rerun, "", ref))
                 r["published_prob_minus_published_model_mean"] = edits.get(x, "n/a")
                 rows.append(r)
     # 3D
@@ -597,7 +596,7 @@ def cmd_compare(a):
         rr = [r for r in rows if r.get("family") == fam and "max_absdiff" in r]
         if rr:
             print(f"  {fam:36s} {len(rr):4d} files  max|d| {max(r['max_absdiff'] for r in rr):.2e}  "
-                  f"mean|d| {np.mean([r['mean_absdiff'] for r in rr]):.2e}" + ("   (random augmentation in 2024)" if fam in RANDOM_FAMILIES else ""))
+                  f"mean|d| {np.mean([r['mean_absdiff'] for r in rr]):.2e}" + ("   (random augmentation at inference)" if fam in RANDOM_FAMILIES else ""))
     rr = [r for r in rows if r["stage"] == "prob" and "max_absdiff" in r]
     if rr:
         print(f"  {'prob (mean of 50)':36s} {len(rr):4d} files  max|d| {max(r['max_absdiff'] for r in rr):.2e}  "

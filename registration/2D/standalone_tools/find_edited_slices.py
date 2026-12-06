@@ -363,8 +363,8 @@ def main():
                    help='file prefixes to check (default: img imgR; imgB/imgG/imgRGB are skipped)')
     p.add_argument('--max-offset', type=int, default=2, help='check neighbours up to +-N slices (default: 2)')
     p.add_argument('--atol', type=float, default=1e-6,
-                   help='pixel tolerance for "equal" (default 1e-6). The raw files were regenerated and '
-                        'differ from untouched data files by ~1e-16 float rounding, so 0 (exact) flags everything')
+                   help='pixel tolerance for "equal" (default 1e-6). The raw files differ from untouched '
+                        'data files by ~1e-16 float rounding, so 0 (exact) flags everything')
     p.add_argument('--min-match', type=float, default=0.5,
                    help='min fraction of equal pixels to accept a source slice (default: 0.5)')
     p.add_argument('--erase-std-ratio', type=float, default=0.5,

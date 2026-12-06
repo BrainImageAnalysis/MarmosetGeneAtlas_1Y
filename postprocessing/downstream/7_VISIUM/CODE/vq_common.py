@@ -1,6 +1,4 @@
-# Paths, constants and helpers shared by all scripts. Functions marked for the subject-space registration (landmark
-# pairs, read_itk_affine2d on registration/Transform.txt, subject slices) are LEGACY: only used by scripts in code/zold.
-# Still used: paths, um_per_fullres_px, load_visium/scalefactors (01), constants.
+# Paths, constants and helpers shared by all scripts.
 """Shared paths, loaders and coordinate mapping for the Visium <-> ISH quantitative analysis.
 
 Coordinate chain (sample 3922_724_AuA1, the patch in the paper's Visium figure):
@@ -23,7 +21,7 @@ import pandas as pd
 import nibabel as nib
 
 PROJ = '/home/username/projects_mnt/shimogori_adult'
-VQ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project folder = parent of code/ (survives renames)
+VQ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project folder = parent of the code folder
 OUT = f'{VQ}/outputs'
 FIG = f'{VQ}/figures'
 VIS = f'{PROJ}/onishi_visium_mmtd01/MMTD-01/visium_from_onishi/3922-724-1-year-female-marmoset-AuA1_outs/'
@@ -35,8 +33,8 @@ FIXED_MID, FIXED_SECTION_IDX = 'R08_0466', 49          # CAMK2A_1Y_466-5, imgRGB
 ISH_UM = 44.64            # subject-space in-plane pixel (um)
 MOVE_SPACING = 0.25       # Slicer spacing of move.nii.gz (lowres pixels)
 SPOT_DIAM_UM = 55.0       # Visium spot diameter (the capture area itself)
-# NOTE (fixed 2026-11-17): Space Ranger's spot_diameter_fullres is NOT 55 um; it is ~65 um (spot plus margin).
-# The physical scale must come from the spot pitch (centre-to-centre 100 um): use um_per_fullres_px().
+# Space Ranger's spot_diameter_fullres is not 55 um; it is ~65 um (spot plus margin).
+# The physical scale comes from the spot pitch (centre-to-centre 100 um): use um_per_fullres_px().
 SPOT_PITCH_UM = 100.0     # Visium centre-to-centre spacing
 
 # Figure pairs: Visium cluster -> marker gene shown against ISH (Fig. visium)
