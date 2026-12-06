@@ -29,8 +29,7 @@ Training batches hold 4 samples, validation batches 1 sample.
 Sibling packages: `unet2d/ishloader.py` has the same steps with histogram matching, colour jitter and
 blur switched on (`train_with_transforms_flag=True`); `unet3d/ishloader.py` also has them switched on
 and makes ministacks of 8 consecutive sections. Those two files define the dataset class
-`ishDataset_flex` themselves; this file imports it from a module `ishDataset_flex` in
-/home/username/shimogori/shimogori_adult/segmentation/.
+`ishDataset_flex` themselves; this file imports it from `segmentation/ishDataset_flex.py`.
 """
 import glob
 import numpy as np

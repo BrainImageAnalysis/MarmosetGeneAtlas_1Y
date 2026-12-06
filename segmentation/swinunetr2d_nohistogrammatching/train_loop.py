@@ -14,7 +14,7 @@ Input: the training and validation dataloaders of ishloader.py, one pair per fol
   Validation batch: one sample, [1, 3, 512, 512] and [1, 1, 512, 512].
 Model: MONAI SwinUNETR (monai.networks.nets.SwinUNETR) with 2 spatial dimensions, an image size of
 512 x 512, 3 input channels (RGB) and 1 output channel. The output is a logit; the sigmoid is
-applied inside the loss and after inference. The file swin_unetr.py of this folder is not imported.
+applied inside the loss and after inference.
 Training: Dice loss, Adam with learning rate 1e-3, gradient norm clipped at 2. Every 2 epochs the Dice
 is computed on the validation data and on the training data.
 
