@@ -11,7 +11,7 @@ registration/2D/ISH_2Dreg_slurm_state12_affineinit.ipynb, which submits one SLUR
            published 3/ folder holds log_ish2blstate2. This runner uses the folder names: 0, 1, 3.)
   channels apply out/<cmp>/3/trafo/trafo_img_<X>Composite.h5 to imgR/imgG/imgB (linear, default 1; this re-applies
            the published state-3 output exactly), then build 3/rgb/imgRGB_<X> as in
-           registration/concatenate_state2_genes_2_rgb.ipynb
+           registration/2D/concatenate_state2_genes_2_rgb.ipynb
   after each state: filterd/ (save_filterd_niis) and a QC stack in out/stacks/ (create_stack)
 
 Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun_noslurm/):

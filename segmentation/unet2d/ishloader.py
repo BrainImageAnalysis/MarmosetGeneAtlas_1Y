@@ -210,25 +210,13 @@ def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
         label_subset = torch.zeros((zin_size, label_stack.shape[1], label_stack.shape[-2], label_stack.shape[-1]))
 
     
-        # for the posterior sections, just use the last x (no duplication); i.e. [87,89]
+        # for the posterior sections, just use the last x (no duplication)
         if i+zin_size > image_stack.shape[0]:
             image_subset = image_stack[-zin_size:,...]
             label_subset = label_stack[-zin_size:,...]
-        # for the anterior sections, just use the first x (no duplication), i.e. [0,3]
-        elif i-(zin_size//2) < 0:
-            image_subset = image_stack[:zin_size,...]
-            label_subset = label_stack[:zin_size,...]
-        # for all middle sections
         else:
-            image_subset = image_stack[i-(zin_size//2):i+(zin_size//2),...]
-            label_subset = label_stack[i-(zin_size//2):i+(zin_size//2),...]
-            print(image_subset.shape, label_subset.shape)
-            print((i+(zin_size//2))-(i-(zin_size//2)), zin_size)
-            assert (i+(zin_size//2))-(i-(zin_size//2)) == zin_size
-        assert(image_subset.shape[0] == zin_size)
-        assert(label_subset.shape[0] == zin_size)
-
-
+            image_subset = image_stack[i:i+zin_size,...]
+            label_subset = label_stack[i:i+zin_size,...]
         
         image_subset2, label_subset2 = trafo(image_subset, label_subset, train_with_transforms_flag)
 
