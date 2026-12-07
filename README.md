@@ -1,6 +1,6 @@
 # A spatial gene expression atlas of the 1-year-old marmoset brain
 
-Code for **A spatial gene expression atlas of the 1-year-old marmoset brain**, by Charissa Poon, Michal Byra, Muhammad Febrian Rachmadi, Matthias Schlachter, Méghane Decroocq, Kohei Onishi, Itsuko Ishii, Mami U, Hirozumi Nishibe, Binbin Xu, Hiromichi Tsukada, Ken Nakae, Akiya Watakabe, Marcello G. P. Rosa, Ben D. Fulcher, Tomomi Shimogori, and Henrik Skibbe.
+Code for **A brain-wide transcriptomic atlas of the 1-year-old marmoset brain**, by Charissa Poon, Michal Byra, Muhammad Febrian Rachmadi, Matthias Schlachter, Méghane Decroocq, Kohei Onishi, Itsuko Ishii, Mami U, Hirozumi Nishibe, Binbin Xu, Hiromichi Tsukada, Ken Nakae, Akiya Watakabe, Marcello G. P. Rosa, Ben D. Fulcher, Tomomi Shimogori, and Henrik Skibbe.
 
 ## Summary
 The atlas consists of 237 gene image volumes and expression maps (228 distinct genes, 27 marmosets), built from over 21,000 *in situ* hybridization (ISH) images and registered to the [Brain/MINDS Marmoset Connectivity Resource](https://doi.org/10.1371/journal.pbio.3002158) (BMCR) template. This repository holds the code that
