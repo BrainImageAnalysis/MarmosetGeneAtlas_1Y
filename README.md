@@ -11,7 +11,7 @@ The atlas consists of 237 gene image volumes and expression maps (228 distinct g
 
 ## Data
 - ISH images of the neonate and 1-year-old marmoset were collected by the Shimogori Lab at RIKEN CBS as part of the [Brain Mapping by Integrated Neurotechnologies for Disease Studies](https://brainminds.jp/en/) project. They can be accessed in the [Marmoset Gene Atlas](https://gene-atlas.brainminds.jp/).
-- The registered gene image volumes and expression maps (subject space and BMCR space), the deformation fields, the weights of the 50 segmentation models, the regional bulk RNA-seq tables and the Visium data are in the [RIKEN Center for Brain Science Repository](https://neurodata.riken.jp/r/Skibbe/ISH/).
+- The registered gene image volumes and expression maps (subject space and BMCR space), the deformation fields, the weights of the 50 segmentation models, the regional bulk RNA-seq tables and the Visium data are in the [RIKEN Center for Brain Science Repository](https://neurodata.riken.jp/r/Skibbe/MarmosetGeneAtlas_1Y/).
 - The atlas can be viewed in the [BMCR Explorer](https://bmcr.brainminds.jp/explorer).
 
 Data collection and ISH processing are described in:
