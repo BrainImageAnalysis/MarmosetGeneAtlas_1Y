@@ -17,21 +17,22 @@ Subject-space in-plane pixel = 44.64 um (gene_org voxel size of the ISH pipeline
 
 Imported (as v) by the scripts 01, 10, 11, 16 and 17, by vq_bmcr.py and vq_aua1.py, and by visium_aua1_pipeline.ipynb.
 Importing it creates the folders outputs/ and figures/ next to the code folder (OUT, FIG). PROJ and PROCESSED are the
-data folders: change them to your own.
+data folders. PROJ (environment variable VISIUM_PROJ) holds the Visium data, placed as listed in visium/0README.md of
+the data release; PROCESSED (environment variable ATLAS_DATA) is the folder of the data release with the ISH stacks.
 """
 import os, json, glob
 import numpy as np
 import pandas as pd
 import nibabel as nib
 
-PROJ = '/home/username/projects_mnt/shimogori_adult'
+PROJ = os.environ.get('VISIUM_PROJ', '/path/to/visium_project')
 VQ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project folder = parent of the code folder
 OUT = f'{VQ}/outputs'
 FIG = f'{VQ}/figures'
 VIS = f'{PROJ}/onishi_visium_mmtd01/MMTD-01/visium_from_onishi/3922-724-1-year-female-marmoset-AuA1_outs/'
 REG = f'{PROJ}/onishi_visium_mmtd01/MMTD-01/spatial_only/3922_724_AuA1/tobmcr/'
-PROCESSED = '/home/username/projects_mnt/PROCESSED'
-GENE_ROOT = f'{PROCESSED}/by_gene_all2'
+PROCESSED = os.environ.get('ATLAS_DATA', '/path/to/MarmosetGeneAtlas_1Y')
+GENE_ROOT = f'{PROCESSED}/by_gene_all'
 FIXED_MID, FIXED_SECTION_IDX = 'R08_0466', 49          # CAMK2A_1Y_466-5, imgRGB_10592
 
 ISH_UM = 44.64            # subject-space in-plane pixel (um)

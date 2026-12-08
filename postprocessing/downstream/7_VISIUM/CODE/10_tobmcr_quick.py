@@ -24,9 +24,9 @@ Inputs besides the registration folder: the Space Ranger output of the patch (co
 Outputs: outputs/bmcr/<patch>/spots_bmcr_<tag>.csv (BMCR voxel coordinates bmcr_x, bmcr_y, bmcr_z of each in-tissue
   spot), figure_genes_rho_<tag>.csv. With --markers also marker_rows.csv (marker gene and ISH stack chosen for each
   cluster), clusters_markers.csv (cluster of each spot) and marker_genes_rho_<tag>.csv.
-  The folder outputs/bmcr/<patch>/ must exist; the script does not create it.
+  The folder outputs/bmcr/<patch>/ is created if it does not exist.
 """
-import argparse, json, warnings
+import argparse, json, os, warnings
 warnings.filterwarnings('ignore')
 import numpy as np, pandas as pd, h5py, nibabel as nib, scanpy as sc
 from scipy.spatial import cKDTree
@@ -42,6 +42,7 @@ ap.add_argument('--dir', default='tobmcr_2026_similarity', help='registration fo
 ap.add_argument('--markers', action='store_true', help='also rho for per-cluster marker genes (selection saved once per patch)')
 args = ap.parse_args()
 P = vb.Patch(args.patch); D = f'{P.dir}/{args.dir}/'; OUTD = f'{v.OUT}/bmcr/{P.name}/'
+os.makedirs(OUTD, exist_ok=True)
 REF = f'{v.PROJ}/bmcr_backlit_ref_STD.nii.gz'
 
 # ---------------- Slicer transform: f2m maps fixed (BMCR, LPS mm) -> moving (Visium lowres image, LPS); m2f is its inverse

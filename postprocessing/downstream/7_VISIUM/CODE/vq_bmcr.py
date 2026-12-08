@@ -85,8 +85,9 @@ class WarpInverter:
 
 # ---------------------------------------------------------------- patches
 PFC_DIR = f'{SPATIAL}/0mappfcnissl_to_0478marm-aligned_space'
-# patch folders in SPATIAL: the folders whose name starts with 3 or 4
-ALL_PATCHES = sorted(d for d in os.listdir(SPATIAL) if d[:1] in '34' and os.path.isdir(f'{SPATIAL}/{d}'))
+# patch folders in SPATIAL: the folders whose name starts with 3 or 4 (empty list if SPATIAL is not present)
+ALL_PATCHES = sorted(d for d in os.listdir(SPATIAL) if d[:1] in '34' and os.path.isdir(f'{SPATIAL}/{d}')) \
+    if os.path.isdir(SPATIAL) else []
 
 
 class Patch:
@@ -109,16 +110,21 @@ class Patch:
         self.visium = [d for d in sorted(glob.glob(f'{VISROOT}/{sid}*')) if os.path.isdir(d)][0] + '/'
         h5 = sorted(glob.glob(self.visium + '*filtered_feature_bc_matrix.h5'))
         self.h5 = h5[0]
-        # section of R08_0478 on which the patch is registered: img_<number> in 0readme.txt (PFC patches: 10000)
-        readme = open(f'{self.dir}/0readme.txt').read()
+        # section of R08_0478 on which the patch is registered: img_<number> in 0readme.txt (PFC patches: 10000).
+        # 0readme.txt and the fixed image belong to the registration onto the R08_0478 sections. The registrations
+        # onto the BMCR reference (tobmcr_2026_*, the AuA1 analysis) do not use them; where 0readme.txt is not
+        # present, section_number, section_idx, fixed_path and section_path are None.
         fx = f'{self.dir}/fixed.nii.gz'
         self.pfc = os.path.islink(fx) and '0mappfcnissl' in os.readlink(fx)
+        self.on_section = os.path.exists(f'{self.dir}/0readme.txt')
         if self.pfc:
             self.section_number = 10000
-        else:
-            sec = re.search(r'img_(\d{5})', readme)
+        elif self.on_section:
+            sec = re.search(r'img_(\d{5})', open(f'{self.dir}/0readme.txt').read())
             self.section_number = int(sec.group(1))
-        self.section_idx = (self.section_number - 10000) // 12
+        else:
+            self.section_number = None
+        self.section_idx = (self.section_number - 10000) // 12 if self.section_number is not None else None
         self.mid = 'R08_0478'
         mv = nib.load(f'{self.dir}/move.nii.gz')
         self.move_spacing = float(abs(mv.affine[0, 0]))
@@ -126,9 +132,11 @@ class Patch:
         if self.pfc:
             self.fixed_path = f'{PFC_DIR}/moved.nii.gz'          # registration target (PFC Nissl in img_10000 frame)
             self.section_path = f'{PFC_DIR}/fixed.nii.gz'        # the R08_0478 img_10000 section itself
-        else:
+        elif self.on_section:
             fp = [f'{self.dir}/{f}' for f in ('fixed.nii.gz', 'fixed_subject.nii.gz') if os.path.exists(f'{self.dir}/{f}')][0]
             self.fixed_path = self.section_path = fp
+        else:
+            self.fixed_path = self.section_path = None
 
     def transform(self):
         """Saved registration as (A 2x2, centre c, translation t), mapping FIXED -> MOVING: registration/Transform.txt,
