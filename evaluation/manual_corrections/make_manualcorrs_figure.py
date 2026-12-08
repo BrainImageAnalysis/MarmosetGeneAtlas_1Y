@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
-MNT = os.path.expanduser("~/projects_mnt/")
+MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")
 RR = MNT + "ISH_reg_pipeline_rerun_noslurm/"
 ROOTS = {"no": RR + "rerun_noslurm_nomanualcorrs/R08_0678/", "with": RR + "rerun_noslurm_withmanualcorrs/R08_0678/"}
 HERE = os.path.dirname(os.path.abspath(__file__))

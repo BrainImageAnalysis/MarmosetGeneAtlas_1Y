@@ -20,7 +20,7 @@ the environment variables SHIMO_DATA (ISH_reg_pipeline_data) and SHIMO_INR (skib
 import os
 import numpy as np
 
-MNT = os.path.expanduser("~/projects_mnt/")
+MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")
 DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")
 INR = os.environ.get("SHIMO_INR", MNT + "skibbe_database/ISH/")
 PAD = 20                    # copies of the first and of the last slice added at each end of the stack

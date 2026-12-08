@@ -25,7 +25,7 @@ Reads outputs/duplicate_gene_pairs.csv and maps_used.csv (duplicate_gene_consist
 (lr_quality_filter.py), the bmcr_map of both maps of every pair, the brain mask and atlas (through make_figures.py)
 and the QC table QC_TSV.
 
-Run:  ~/projects_mnt/.venv/bin/python make_coronal_figures.py     (no arguments)
+Run:  python make_coronal_figures.py     (no arguments)
 """
 import os, sys
 import matplotlib; matplotlib.use('Agg')
@@ -45,7 +45,7 @@ FIG = os.path.join(os.path.dirname(OUT), 'figures', 'coronal_sections')
 LR_MIN = 0.3             # lr_pass in coronal_slices_used.csv: both maps of the pair have an L/R Dice >= LR_MIN
 EXCLUDE = {'CALCR'}      # gene pairs that are not shown
 BOTTOM = ['CDH2', 'CDH8', 'IAPP']      # pairs with a flagged map, shown below the clean pairs in this order
-QC_TSV = '/home/username/projects_mnt/shimogori_adult/revision2026/map_qc/map_qc_notes.tsv'
+QC_TSV = os.path.join(base.ATLAS_DATA, '0QC_map_notes.tsv')   # QC notes of the data release
 ISSUE_TEXT = {'low_staining': 'low staining', 'tissue_processing_artifact': 'tissue-processing artefacts',
               'pattern_discordant': 'atypical staining pattern'}
 # map folder name -> issue text, for the maps with qc_status 'caution'

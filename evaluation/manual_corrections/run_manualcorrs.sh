@@ -5,7 +5,8 @@
 #   withmanualcorrs = exact copy of ISH_reg_pipeline_data (the published input, edits kept; input_fixes_none.csv)
 # Usage (from this folder, shimogori env active):  bash run_manualcorrs.sh nomanualcorrs 16
 #   $1  input variant (nomanualcorrs | withmanualcorrs); it selects the rerun root
-#       ~/projects_mnt/ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_<variant>/ (exported as SHIMO_RERUN_ROOT)
+#       <SHIMO_MNT>/ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_<variant>/ (exported as SHIMO_RERUN_ROOT; SHIMO_MNT is
+#       the folder that holds the data folders, default ~/projects_mnt/)
 #   $2  number of parallel 2D registration jobs (default 16)
 # Inputs must already be prepared (rerun_2d.py prepare ... --root <ROOT>). Nothing is written to PROCESSED.
 #
@@ -27,7 +28,7 @@
 set -u
 V=$1; JOBS=${2:-16}
 cd "$(dirname "$0")"
-export SHIMO_RERUN_ROOT=$HOME/projects_mnt/ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_$V/
+export SHIMO_RERUN_ROOT=${SHIMO_MNT:-$HOME/projects_mnt/}ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_$V/
 R=$SHIMO_RERUN_ROOT; MID=R08_0678
 LOG=run_manualcorrs_${V}_$(date +%Y%m%d).log
 for C in 10_gene 04_gene; do

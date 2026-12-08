@@ -19,7 +19,7 @@ Writes  outputs/lr_all_maps.csv
         outputs/lr_filtered/summary_by_pair_lr_filtered.csv, summary_pooled_lr_filtered.csv (all thresholds, column
         threshold) and map_inclusion.csv (one pass_<threshold> column per threshold)
 
-Run:  ~/projects_mnt/.venv/bin/python lr_quality_filter.py [--recompute]
+Run:  python lr_quality_filter.py [--recompute]
   --recompute  compute lr_all_maps.csv again even if it exists
 """
 import argparse, multiprocessing as mp, os, sys, time

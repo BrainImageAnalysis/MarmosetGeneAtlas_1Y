@@ -49,21 +49,17 @@ import matplotlib.pyplot as plt
 from scipy.spatial import cKDTree
 pd.set_option('display.width', 250); pd.set_option('display.max_columns', 40)
 
-def first_existing(*paths):
-    for p in paths:
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError(paths)
+# The notebook is started from evaluation/interindividual_consistency/code/.
+REPO = os.path.abspath(os.path.join('..', '..', '..'))      # root folder of the repository
+# Folder of the data release (https://neurodata.riken.jp/r/Skibbe/MarmosetGeneAtlas_1Y/): it holds by_gene_all/.
+# Set the environment variable ATLAS_DATA or change the default.
+ATLAS_DATA = os.environ.get('ATLAS_DATA', '/path/to/MarmosetGeneAtlas_1Y')
 
-# sshfs mount first, then the server paths -- edit if your layout differs
-PROJ = first_existing('/home/username/projects_mnt/shimogori_adult', '/home/username/shimogori/shimogori_adult')
-PROCESSED = first_existing('/home/username/projects_mnt/PROCESSED', '/path/to/PROCESSED')
-
-GENE_ROOT  = f'{PROCESSED}/by_gene_all_reallinks'
-BRAIN_MASK = f'{PROCESSED}/gene_avg_sym_2024_resliced_mask2.nii.gz'
-ATLAS      = f'{PROJ}/postprocessing/downstream/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
-OUT        = f'{PROJ}/evaluation/interindividual_consistency/outputs'
-OUT_NB     = f'{PROJ}/evaluation/interindividual_consistency/outputs_notebook'   # notebook writes here, never over the script outputs
+GENE_ROOT  = f'{ATLAS_DATA}/by_gene_all'
+BRAIN_MASK = f'{REPO}/gene_avg_sym_2024_resliced_mask2.nii.gz'
+ATLAS      = f'{REPO}/postprocessing/downstream/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
+OUT        = f'{REPO}/evaluation/interindividual_consistency/outputs'
+OUT_NB     = f'{REPO}/evaluation/interindividual_consistency/outputs_notebook'   # notebook writes here, never over the script outputs
 os.makedirs(OUT_NB, exist_ok=True)
 
 VOX_MM     = 0.1

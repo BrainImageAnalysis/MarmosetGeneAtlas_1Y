@@ -25,11 +25,12 @@ In the tables and figures "no" = rerun without the manual corrections, "with" = 
 import argparse, csv, glob, os, re, sys
 import numpy as np, nibabel as nib
 
-MNT = os.path.expanduser("~/projects_mnt/")
+MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")
 RR = MNT + "ISH_reg_pipeline_rerun_noslurm/"
 ROOTS = {"no": RR + "rerun_noslurm_nomanualcorrs/", "with": RR + "rerun_noslurm_withmanualcorrs/"}
 DATA = MNT + "ISH_reg_pipeline_data/"
-PROC = MNT + "PROCESSED/by_gene_all_reallinks/"   # published volumes, one folder per gene map
+# published volumes, one folder per gene map: by_gene_all/ of the data release if ATLAS_DATA is set
+PROC = (os.environ["ATLAS_DATA"].rstrip("/") + "/by_gene_all/") if "ATLAS_DATA" in os.environ else MNT + "PROCESSED/by_gene_all_reallinks/"
 TEMPLATE = MNT + "skibbe_database/template/STPT/new_ref_bl.nii"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SC = os.path.join(HERE, "..", "preprocessed_slice_comparison", "slice_changes.csv")   # slices changed by hand

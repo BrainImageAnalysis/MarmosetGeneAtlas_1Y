@@ -10,7 +10,7 @@ The label and the model outputs are cropped to the right half of the image (colu
 by 0.5. The manual images are cropped to the top half (rows up to the middle), are not rescaled and are rotated with
 rot90(k=3).
 
-Inputs (folders set in main())
+Inputs (for_evaluation/ is the folder P0_EVAL_ROOT, set in main(); P0_models_vs_human/ is the folder above code/)
   for_evaluation/label/<compartment folder>/<file>.png                             labels
   for_evaluation/model_outputs/<family>/<model>/<compartment folder>/<file>.png    outputs, one folder per model
   P0_models_vs_human/data/run2_202312/1png/*/*/*.png                               manual annotation
@@ -48,21 +48,25 @@ def main():
     """Compute the Dice of every model family and of the manual annotation for every evaluation image and write
     0metrics.csv."""
     # ---- folders: images, labels, and the model outputs of each family
-    im_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/image/'
-    gt_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/label/'
+    # p0_eval_root: folder of the neonatal (P0) evaluation set (image/, label/, model_outputs/). Set the environment
+    # variable P0_EVAL_ROOT or change the default (it ends with '/').
+    p0_eval_root = os.environ.get('P0_EVAL_ROOT', '/path/to/shimogori_P0/data/for_evaluation/')
+    here = os.path.dirname(os.path.abspath(__file__))   # P0_models_vs_human/code/
+    im_iroot = p0_eval_root+'image/'
+    gt_iroot = p0_eval_root+'label/'
     
-    model_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/'
+    model_iroot = p0_eval_root+'model_outputs/'
     model_parents = sorted(glob.glob(model_iroot+'/2*/'))
-    char_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202308_charunet3d/'
-    swin2_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202311_swinunetr2d/'
-    unet2_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202311_unet2d/'
-    unet3_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202311_unet3d/'
-    cont_no_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_nopretrain/'
-    cont_no_r1_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_nopretrain_reweighted/'
-    cont_no_r2_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_nopretrain_reweighted2/'
-    cont_w_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_wpretrain/'
-    cont_w_r1_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_wpretrain_reweighted/'
-    cont_w_r2_iroot = '/home/username/shimogori/shimogori_P0/data/for_evaluation/model_outputs/202406_contrastive_wpretrain_reweighted2/'
+    char_iroot = p0_eval_root+'model_outputs/202308_charunet3d/'
+    swin2_iroot = p0_eval_root+'model_outputs/202311_swinunetr2d/'
+    unet2_iroot = p0_eval_root+'model_outputs/202311_unet2d/'
+    unet3_iroot = p0_eval_root+'model_outputs/202311_unet3d/'
+    cont_no_iroot = p0_eval_root+'model_outputs/202406_contrastive_nopretrain/'
+    cont_no_r1_iroot = p0_eval_root+'model_outputs/202406_contrastive_nopretrain_reweighted/'
+    cont_no_r2_iroot = p0_eval_root+'model_outputs/202406_contrastive_nopretrain_reweighted2/'
+    cont_w_iroot = p0_eval_root+'model_outputs/202406_contrastive_wpretrain/'
+    cont_w_r1_iroot = p0_eval_root+'model_outputs/202406_contrastive_wpretrain_reweighted/'
+    cont_w_r2_iroot = p0_eval_root+'model_outputs/202406_contrastive_wpretrain_reweighted2/'
 
     # one folder per model of each family (of charunet: all folders but the last one in sorted order)
     char_ds = sorted(glob.glob(char_iroot+'/*/'))
@@ -83,7 +87,7 @@ def main():
 
 
     # manual annotation images
-    manual_idir = '/home/username/shimogori/shimogori_adult/evaluation/segmentation/P0_models_vs_human/data/run2_202312/1png/'
+    manual_idir = os.path.join(here, '..', 'data', 'run2_202312', '1png') + '/'
     manual_f = sorted(glob.glob(manual_idir+'/*/*/*.png'))
 
 
@@ -260,7 +264,9 @@ def main():
 
     # ---- write the table
     dice_all_df = pd.DataFrame(dice_all, columns=['fname', 'manual','u2','u3','s2','charunet','cw','cwr1','cwr2','cn','cnr1','cnr2'])
-    dice_all_df.to_csv('/home/username/shimogori/shimogori_adult/evaluation/segmentation/P0_models_vs_human/results/from_script/0metrics.csv')
+    out_dir = os.path.join(here, '..', 'results', 'from_script')
+    os.makedirs(out_dir, exist_ok=True)
+    dice_all_df.to_csv(os.path.join(out_dir, '0metrics.csv'))
 
         
 if __name__ == '__main__':

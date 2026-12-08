@@ -55,7 +55,7 @@ import argparse, csv, glob, hashlib, json, math, os, re, shutil, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 
-MNT = os.path.expanduser("~/projects_mnt/")   # folder that holds the mounted data folders
+MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")
 DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")   # published input NIfTIs and registration output
 RAW = os.environ.get("SHIMO_RAW", MNT + "ISH_reg_pipeline_raw/")      # img_ NIfTIs used by action=raw
 PNG = os.environ.get("SHIMO_PNG", MNT + "shimogori_adult_pngs/")      # section PNGs: <MID>/img2d/compartments/<cmp>/

@@ -54,8 +54,9 @@ parser.add_argument("--no_padding_scale",type=float,default=2.0)
 args = parser.parse_args()
 
 # ---- folders: INR warps (one folder per marmoset) and the rerun root
-trafos = os.environ.get('SHIMO_INR', '/data/home/username/projects_mnt/skibbe_database/ISH/')
-data_db = os.environ.get('SHIMO_RERUN_ROOT', '/data/home/username/projects_mnt/ISH_reg_pipeline_rerun_noslurm/')
+MNT = os.environ.get('SHIMO_MNT', os.path.expanduser('~/projects_mnt/'))   # folder that holds the data folders (ends with '/')
+trafos = os.environ.get('SHIMO_INR', MNT + 'skibbe_database/ISH/')
+data_db = os.environ.get('SHIMO_RERUN_ROOT', MNT + 'ISH_reg_pipeline_rerun_noslurm/')
 
 
 warp = args.warp
@@ -85,7 +86,7 @@ moving_folder = data_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"i
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ants_bl3d
 if not os.path.exists(trafo) and ants_bl3d.has_ants(TRAFO_MID) and not args.no_padding:
-    ref_fn = os.environ.get('SHIMO_TEMPLATE', '/data/home/username/projects_mnt/skibbe_database/template/STPT/new_ref_bl.nii')
+    ref_fn = os.environ.get('SHIMO_TEMPLATE', MNT + 'skibbe_database/template/STPT/new_ref_bl.nii')
     print("no INR warp; using ANTs composite", ants_bl3d.bl3d_dir(TRAFO_MID) + "trafo_01_Composite.h5")
     sections = sorted(glob.glob(moving_folder + "/img_*.nii.gz"))
     load = lambda f: nib.load(f).get_fdata(dtype=np.float32)
@@ -109,7 +110,7 @@ if not os.path.exists(trafo) and ants_bl3d.has_ants(TRAFO_MID) and not args.no_p
 warp_torch = torch.load(trafo)
 
 # template: shape and affine of the output
-ref_fn = os.environ.get('SHIMO_TEMPLATE', '/data/home/username/projects_mnt/skibbe_database/template/STPT/new_ref_bl.nii')
+ref_fn = os.environ.get('SHIMO_TEMPLATE', MNT + 'skibbe_database/template/STPT/new_ref_bl.nii')
 THE_AFFINE = nib.load(ref_fn).affine
 THE_SHAPE = nib.load(ref_fn).shape
 

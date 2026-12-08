@@ -38,7 +38,7 @@ Paths can be changed with SHIMO_DATA, SHIMO_SEGS, SHIMO_INR, SHIMO_REPO, SHIMO_R
 import argparse, csv, glob, json, math, os, sys, time
 from datetime import datetime
 
-MNT = os.path.expanduser("~/projects_mnt/")
+MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("SHIMO_DATA", MNT + "ISH_reg_pipeline_data/")
 SEGS = os.environ.get("SHIMO_SEGS", MNT + "ISH_reg_pipeline_segs2024/")           # published per-model outputs

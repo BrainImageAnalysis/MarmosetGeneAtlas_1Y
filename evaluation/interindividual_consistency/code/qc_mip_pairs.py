@@ -2,7 +2,7 @@
 
 One row per pair, six panels: the three projections of map A, then of map B (colour scale: probability 0 to 1).
 Reads   outputs/duplicate_gene_pairs.csv (duplicate_gene_consistency.py) and the bmcr_map of each map.
-Writes  ../qc/mip_duplicate_pairs.png (the folder ../qc must exist).
+Writes  ../qc/mip_duplicate_pairs.png.
 Run:    python qc_mip_pairs.py     (no arguments)
 """
 import os, sys
@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt, numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import duplicate_gene_consistency as base
 OUT = os.path.join(os.path.dirname(base.OUT_DEFAULT), 'qc')
+os.makedirs(OUT, exist_ok=True)
 pairs = pd.read_csv(os.path.join(base.OUT_DEFAULT, 'duplicate_gene_pairs.csv'), dtype=str)
 fig, ax = plt.subplots(len(pairs), 6, figsize=(15, 2.6 * len(pairs)))
 for i, p in pairs.iterrows():

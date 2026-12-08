@@ -1,20 +1,20 @@
 #!/usr/bin/env python
 """
 Re-summarise the inter-individual comparison after excluding the maps that carry a curated QC flag
-(map_qc_notes.tsv, path in QC; qc_status == 'caution'). The flagged maps are removed everywhere:
+(0QC_map_notes.tsv of the data release, path in QC; qc_status == 'caution'). The flagged maps are removed everywhere:
 from the same-gene pairs, from the different-gene null and from the L/R reference. No metric is
 recomputed. Uses summarise() from lr_quality_filter.py with a 0/1 pass column.
 Reads   the QC table (QC; columns record = map folder name, qc_status), outputs/lr_all_maps.csv (list of maps),
         outputs/all_comparisons.csv, all_comparisons_volume_matched.csv and duplicate_gene_pairs.csv.
 Writes  outputs/qc_flag_filtered/summary_by_pair_qc_filtered.csv and summary_pooled_qc_filtered.csv.
-Run: ~/projects_mnt/.venv/bin/python qc_flag_summary.py     (no arguments)
+Run: python qc_flag_summary.py     (no arguments)
 """
 import os, sys
 import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lr_quality_filter as lq  # noqa: E402
 
-QC = '/home/username/projects_mnt/shimogori_adult/revision2026/map_qc/map_qc_notes.tsv'
+QC = os.path.join(lq.base.ATLAS_DATA, '0QC_map_notes.tsv')   # QC notes of the data release
 OUTQ = os.path.join(lq.OUT, 'qc_flag_filtered')
 
 

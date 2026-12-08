@@ -22,7 +22,7 @@ Reads   ../outputs/duplicate_gene_pairs.csv and all_comparisons.csv (written by 
 Writes  ../outputs/all_comparisons_volume_matched.csv (one row per comparison and region) and
         summary_by_pair_volume_matched.csv (per duplicate pair and region: value, median of its null, L/R mean).
 
-Run:  ~/projects_mnt/.venv/bin/python volume_matched_metrics.py   (reads/writes ../outputs)
+Run:  python volume_matched_metrics.py   (reads/writes ../outputs)
 """
 import multiprocessing as mp, os, sys, time
 from concurrent.futures import ProcessPoolExecutor

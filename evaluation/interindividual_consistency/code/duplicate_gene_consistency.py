@@ -38,7 +38,7 @@ Outputs (in --out, default ../outputs/)
 The other scripts of this folder read these tables. Order: this script, volume_matched_metrics.py,
 lr_quality_filter.py, then make_figures.py, make_coronal_figures.py, qc_flag_summary.py and qc_mip_pairs.py.
 
-Run:  ~/projects_mnt/.venv/bin/python duplicate_gene_consistency.py  [--out DIR] [--workers N]
+Run:  ATLAS_DATA=/path/to/MarmosetGeneAtlas_1Y python duplicate_gene_consistency.py  [--out DIR] [--workers N]
   --out      output folder
   --workers  number of processes (default 12)
 """
@@ -52,11 +52,16 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-GENE_ROOT = '/home/username/projects_mnt/PROCESSED/by_gene_all_reallinks'
-BRAIN_MASK = '/home/username/projects_mnt/PROCESSED/gene_avg_sym_2024_resliced_mask2.nii.gz'
-ATLAS = ('/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/DATA/resliced_2024/'
-         'STPT_population_average-atlas_segmentation_resliced2024.nii.gz')
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, '..', '..', '..'))      # root folder of the repository
+# Folder of the data release (https://neurodata.riken.jp/r/Skibbe/MarmosetGeneAtlas_1Y/): it holds by_gene_all/ and
+# 0QC_map_notes.tsv. Set the environment variable ATLAS_DATA or change the default.
+ATLAS_DATA = os.environ.get('ATLAS_DATA', '/path/to/MarmosetGeneAtlas_1Y')
+GENE_ROOT = os.path.join(ATLAS_DATA, 'by_gene_all')
+# brain mask and STPT atlas labels on the BMCR grid, at these places in the repository folder
+BRAIN_MASK = os.environ.get('ATLAS_BRAIN_MASK', os.path.join(REPO, 'gene_avg_sym_2024_resliced_mask2.nii.gz'))
+ATLAS = os.environ.get('ATLAS_STPT_LABELS', os.path.join(REPO, 'postprocessing', 'downstream', 'DATA', 'resliced_2024',
+                       'STPT_population_average-atlas_segmentation_resliced2024.nii.gz'))
 OUT_DEFAULT = os.path.join(os.path.dirname(HERE), 'outputs')
 
 VOX_MM = 0.1          # voxel size of the BMCR grid (mm, isotropic)
