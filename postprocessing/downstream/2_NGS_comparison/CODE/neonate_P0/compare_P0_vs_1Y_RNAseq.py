@@ -11,8 +11,9 @@ Gene sets: (1) the 221 ISH genes from the main analysis; (2) sensitivity: all ge
 regional mean >= 1 in at least one region in both ages (unique gene names only).
 Gene-panel bootstrap (B=2000) resamples genes; it is conditional on these samples,
 not a biological-replicate CI.
-Inputs: DATA/170407_CM_P0_samples.csv (written by convert_P0_workbook.py), DATA/170407_CM_1Y_2026.csv,
-and the gene list tables/gene_manifest.csv of the NGS-vs-ISH run named in MANIFEST.
+Inputs: the two RNA-seq tables of the data release, rnaseq/170407_CM_P0_samples_genefix.csv and
+rnaseq/170407_CM_1Y_2026_genefix.csv (folder of the release: environment variable ATLAS_DATA), and the gene list
+tables/gene_manifest.csv of the NGS-vs-ISH run named in MANIFEST (run ../NGS_vs_ISH_bestQC.ipynb first).
 Output: analysis_2026-11-18_ngs_crym_tracer/runs/P0_vs_1Y_RNAseq (refuses to overwrite), with
   tables/P0_vs_1Y_summary.csv and tables/per_gene_P0_vs_1Y_<gene set>.csv,
   data/region_corr_<age>_<gene set>.csv and data/RNAseq_<age>_10region_means_ISH221.csv,
@@ -22,6 +23,7 @@ Run: python compare_P0_vs_1Y_RNAseq.py (no arguments).
 """
 from pathlib import Path
 import json
+import os
 import hashlib
 
 import numpy as np
@@ -36,10 +38,11 @@ NGS = HERE.parents[1]
 DOWN = NGS.parent
 BASE = DOWN / 'analysis_2026-11-18_ngs_crym_tracer'
 OUT = BASE / 'runs/P0_vs_1Y_RNAseq'
-MANIFEST = BASE / 'runs/2026-11-20_corrected_R3/ngs/tables/gene_manifest.csv'
+MANIFEST = BASE / 'runs/adult_1Y_bestQC/ngs/tables/gene_manifest.csv'
+ATLAS_DATA = Path(os.environ.get('ATLAS_DATA', '/path/to/MarmosetGeneAtlas_1Y'))  # folder of the data release
 # age -> (CSV, sample labels); the sample columns are named <region>-<label>
-SOURCES = {'P0': (NGS / 'DATA/170407_CM_P0_samples.csv', ('s1', 's2', 's3', 's4')),
-           '1Y': (NGS / 'DATA/170407_CM_1Y_2026.csv', ('8F', '9F', '10F'))}
+SOURCES = {'P0': (ATLAS_DATA / 'rnaseq/170407_CM_P0_samples_genefix.csv', ('s1', 's2', 's3', 's4')),
+           '1Y': (ATLAS_DATA / 'rnaseq/170407_CM_1Y_2026_genefix.csv', ('8F', '9F', '10F'))}
 # the 17 sampled regions, and the ten regions after averaging the left and right cortical regions
 SAMPLED = [f'{s}{i}' for s in ('L', 'R') for i in range(1, 8)] + ['MB', 'TH', 'CEC']
 REGIONS = ['R1_L1', 'R2_L2', 'R3_L3', 'R4_L4', 'R5_L5', 'R6_L6', 'R7_L7', 'TH', 'MB', 'CEC']
