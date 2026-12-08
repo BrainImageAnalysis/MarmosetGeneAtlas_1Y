@@ -10,9 +10,8 @@
 # Gene sections to backlit sections, state 0 (rigid, started from the transform of ants.affine_initializer):
 # runs regme_gene01_affineinit_antspy2.py for one section.
 #
-# Submitted as one SLURM job per section by align_ish (ISH_2Dreg_slurm_state12_affineinit.ipynb and
-# ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb) and align_ish_tsure
-# (ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb):
+# Submitted as one SLURM job per section by align_ish and align_ish_tsure
+# (ISH_2Dreg_slurm_state12_affineinit.ipynb):
 #   POSTTRAFO=... OUT=... fixed_n=... move_n=... bash call_regme_gene01_antspy2.sh
 #
 # Environment variables:

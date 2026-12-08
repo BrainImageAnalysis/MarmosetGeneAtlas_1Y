@@ -9,7 +9,7 @@
 # Gene sections to backlit sections, state 2 (SyN) for chosen sections: runs regme_gene03_antspy2_slice.py for one section.
 #
 # Submitted as one SLURM job per section by align_ish_slice and align_ish_tsure_slice of
-# ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb:
+# ISH_2Dreg_slurm_state12_affineinit.ipynb:
 #   PRETRAFO=... POSTTRAFO=... BL0_N=... BL2_N=... FIXED_N=... CMPFIL_N=... MOVE_N=... OUT=... bash call_regme_gene03_antspy2_slice.sh
 #
 # Environment variables:

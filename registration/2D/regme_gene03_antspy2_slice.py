@@ -1,6 +1,6 @@
 """Gene section to backlit section, state 2 for chosen sections: SyN registration of one section with ANTsPy.
 
-`align_ish_slice` and `align_ish_tsure_slice` in `ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb` submit
+`align_ish_slice` and `align_ish_tsure_slice` in `ISH_2Dreg_slurm_state12_affineinit.ipynb` submit
 `call_regme_gene03_antspy2_slice.sh` as one SLURM job per section; it runs this script.
 
 Command line:

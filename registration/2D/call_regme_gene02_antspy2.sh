@@ -8,9 +8,8 @@
 
 # Gene sections to backlit sections, state 1 (affine): runs regme_gene02_antspy2.py for one section.
 #
-# Submitted as one SLURM job per section by align_ish (ISH_2Dreg_slurm_state12_affineinit.ipynb and
-# ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb) and align_ish_tsure
-# (ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb):
+# Submitted as one SLURM job per section by align_ish and align_ish_tsure
+# (ISH_2Dreg_slurm_state12_affineinit.ipynb):
 #   PRETRAFO=... POSTTRAFO=... BL0_N=... BL2_N=... FIXED_N=... CMPFIL_N=... MOVE_N=... OUT=... bash call_regme_gene02_antspy2.sh
 #
 # Environment variables:

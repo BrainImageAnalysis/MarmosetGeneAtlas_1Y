@@ -10,8 +10,7 @@
 # Backlit sections to blockface sections, state 0 (rigid): runs regme_bl_avg1_antspy2.py for one section.
 #
 # Submitted as one SLURM job per section by align_bl and align_bl_tsure of
-# ISH_2Dreg_slurm_state12_affineinit.ipynb and
-# ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb:
+# ISH_2Dreg_slurm_state12_affineinit.ipynb:
 #   FNAME=... POSTTRAFO=... FIXED_N=... MOVE_N=... OUT=... bash call_regme_bl_avg1_antspy2.sh
 #
 # Environment variables:

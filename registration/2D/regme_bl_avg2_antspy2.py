@@ -1,7 +1,6 @@
 """Backlit section to blockface section, states 1 and 2: affine registration of one section with ANTsPy.
 
-`align_bl` and `align_bl_tsure` in `ISH_2Dreg_slurm_state12_affineinit.ipynb` and
-`ISH_2Dreg_slurm_state12_affineinit_nobf_slice.ipynb` submit
+`align_bl` and `align_bl_tsure` in `ISH_2Dreg_slurm_state12_affineinit.ipynb` submit
 `call_regme_bl_avg2_antspy2.sh` as one SLURM job per section; it runs this script.
 
 Command line:
