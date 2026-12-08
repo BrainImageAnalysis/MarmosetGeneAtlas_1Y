@@ -29,7 +29,7 @@ Conventions shared by the functions:
     indices (N x 3).
 
 Imported as `cg` by CGE_vs_distance.ipynb, CGE_connectivity_sensitivity.ipynb, make_anat_parcellations (.py / .ipynb),
-lau_replication_voxels (.py / .ipynb), make_figures.py, make_figures_print_layout.py and make_model_figures.py.
+lau_replication_voxels.ipynb, make_figures.py, make_figures_print_layout.py and make_model_figures.py.
 """
 import numpy as np
 from scipy.optimize import minimize_scalar, least_squares
