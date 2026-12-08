@@ -5,9 +5,9 @@ The notebook is the single source of the analysis; this script only executes it 
 (environment variable CGE_ATLAS), saves the executed copy into that parcellation's output folder and
 collects a summary table over all parcellations that have been run.
 
-usage (kernel/venv: ~/.venvs/shimogori-cge, see env/setup_env.sh):
-    ~/.venvs/shimogori-cge/bin/python run_cge_vs_distance.py --atlas anatsep290 stpt300
-    ~/.venvs/shimogori-cge/bin/python run_cge_vs_distance.py --atlas all          # every registered parcellation
+usage (in the environment made by env/setup_env.sh; the notebook runs with its Jupyter kernel shimogori-cge):
+    python run_cge_vs_distance.py --atlas anatsep290 stpt300
+    python run_cge_vs_distance.py --atlas all          # every registered parcellation
     options: --fast (fewer bootstrap replicates), --overwrite (replace an existing run), --reparc (force section 9)
              --summary-only (just rebuild summary_all_atlases.csv)
 

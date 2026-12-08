@@ -1,5 +1,5 @@
 """Lau et al. 2021 / DevelopingMouse CGE pipeline applied to 1000 random voxels x 50 subsamples.
-usage: ~/.venvs/shimogori-cge/bin/python lau_replication_voxels.py <cache.npz>   (first run reads the voxels from the 6.3 GB array, ~2.5 min)
+usage: python lau_replication_voxels.py <cache.npz>   (first run reads the voxels from the 6.3 GB array, ~2.5 min)
 Run from this folder (CODE): cge_core.py and ../OUTPUTS/zold/REVISION2026/cache/anatsep290.npz are read relative to it.
 
 Same pipeline as lau_replication_voxels.ipynb. This script uses all gene stacks of the cache (no gene exclusions) and
@@ -14,8 +14,9 @@ Prints: for each pipeline, the median lambda (mm) and its 2.5-97.5% range over t
 import numpy as np, sys, time, os, torch, nibabel as nib; sys.path.insert(0,'.'); import cge_core as cg
 from scipy.optimize import curve_fit
 np.seterr(all='ignore')
-WB='/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/'
-SEG='/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
+PP=os.path.abspath(os.path.join('..','..','..'))   # postprocessing/ of this repository (run from 1_CGE/CODE)
+WB=PP+'/downstream/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/'
+SEG=PP+'/downstream/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
 OUTF=sys.argv[1]
 t=time.time()
 rp=torch.load(WB+'WHOLEBRAIN_reparcellated.pt',weights_only=False).numpy().squeeze()

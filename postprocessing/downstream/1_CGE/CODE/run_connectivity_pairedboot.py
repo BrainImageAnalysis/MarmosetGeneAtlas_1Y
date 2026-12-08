@@ -4,7 +4,7 @@ The notebook is read, three settings in its settings cell (cell index 2: RUN_PAI
 and REPORT) are replaced in memory, and it is executed with the kernel shimogori-cge. The notebook file is not changed.
 Results go to OUTPUTS/onestack/connectivity_sensitivity_pairedboot_B100000 (the run without bootstrap writes to connectivity_sensitivity/),
 together with the executed notebook, CGE_connectivity_sensitivity_pairedboot_executed.ipynb.
-Run from this folder (CODE):  ~/.venvs/shimogori-cge/bin/python run_connectivity_pairedboot.py
+Run from this folder (CODE):  python run_connectivity_pairedboot.py
 """
 import nbformat, os
 from nbclient import NotebookClient

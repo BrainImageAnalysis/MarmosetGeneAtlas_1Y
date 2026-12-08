@@ -63,12 +63,14 @@ def main():
     # ======================================================================
     # Configuration and safeguards
     # ======================================================================
-    ROOT = '/home/username/projects_mnt/shimogori_adult/postprocessing'
+    ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..'))   # postprocessing/
     DS = ROOT + '/downstream'
     SEGDIR = DS + '/DATA/resliced_2024/'
     OUT = DS + '/1_CGE/OUTPUTS/fullvox_ninit5/parcellations/'
     GENE_LIST = ROOT + '/202402_done_genes.txt'
-    DATA_MOUNT = ('/disk/charissa/ISH_reg_pipeline/data', '/home/username/projects_mnt/ISH_reg_pipeline_data')
+    # the gene list holds the paths of the computing server; the second entry is the same data folder on this
+    # computer (<pipeline_root>/data). Set the environment variable ISH_DATA or change the default.
+    DATA_MOUNT = ('/disk/charissa/ISH_reg_pipeline/data', os.environ.get('ISH_DATA', '/path/to/ISH_reg_pipeline/data'))
     # LIMIT_ANT, LIMIT_POST: crop along the anterior-posterior axis (axis 1)
     # MIN_FRAC: a region smaller than MIN_FRAC x target parcel volume is dropped
     # SEED:     k-means seed (random_state), so every run gives the same parcels

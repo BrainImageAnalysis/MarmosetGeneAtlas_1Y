@@ -8,10 +8,11 @@ Rows: sagittal, coronal, horizontal; the same four slice positions in a and b (e
 Parcels are coloured by greedy graph colouring of their 3D adjacency, so touching parcels never share a colour;
 white lines mark STPT atlas region boundaries.
 Width 180 mm; Arial-compatible (Arimo/Liberation Sans) text at 6–8 pt, kept as editable SVG text.
-Inputs are read only (anat_stpt300, its cache and NIfTI copy: OUTPUTS/fullvox_ninit5).
+Inputs are read only (anat_stpt300: OUTPUTS/fullvox_ninit5/parcellations; the caches and NIfTI copies of the run:
+OUTPUTS/onestack, made by run_all.sh).
 The stpt300 parcellation is read from OUTPUTS/OUTPUTS_2024-2/stpt_300/, the region boundaries from the STPT
 segmentation in downstream/DATA/resliced_2024/.
-Run: cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python make_supp_parcellation_combined.py   (no arguments; the script
+Run: cd 1_CGE/CODE && python make_supp_parcellation_combined.py   (no arguments; the script
 stops if the svg already exists)
 Output: VIS/onestack/parcellation_checks/supp_parcellation_combined.{svg,pdf,png}
 and a copy of each in VIS/FOR_MANUSCRIPT (an existing file is not overwritten).
@@ -30,9 +31,10 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
-RESDIR = f'{ROOT}/OUTPUTS/fullvox_ninit5'
+RESDIR = os.environ.get('CGE_RESDIR', f'{ROOT}/OUTPUTS/onestack')                    # results of run_all.sh: cache/ and parcellations/nifti/
+PARCDIR = os.environ.get('CGE_PARCDIR', f'{ROOT}/OUTPUTS/fullvox_ninit5/parcellations')   # written by make_anat_parcellations.py
 SEG = os.path.normpath(f'{ROOT}/../DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz')
-SRC = {'anat_stpt300': f'{RESDIR}/parcellations/anat_stpt300/parcellation.npy',
+SRC = {'anat_stpt300': f'{PARCDIR}/anat_stpt300/parcellation.npy',
        'stpt300': f'{ROOT}/OUTPUTS/OUTPUTS_2024-2/stpt_300/0stpt_w_added_kmeans_regions_300.pt'}
 OUTDIR = f'{ROOT}/VIS/onestack/parcellation_checks'
 MSDIR = f'{ROOT}/VIS/FOR_MANUSCRIPT'

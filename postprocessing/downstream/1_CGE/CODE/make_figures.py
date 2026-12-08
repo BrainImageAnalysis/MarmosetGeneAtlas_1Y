@@ -6,13 +6,14 @@ these functions. Nothing is refitted except the curves drawn in F3, which are re
 
 Run (about 2 min; no gene volumes are read):
     cd 1_CGE/CODE
-    ~/.venvs/shimogori-cge/bin/python make_figures.py                # everything
-    ~/.venvs/shimogori-cge/bin/python make_figures.py --only fig3    # just the Fig. 3 panels
+    python make_figures.py                # everything
+    python make_figures.py --only fig3    # just the Fig. 3 panels
     parts: table, checks, F1, F2, F3, F4, fig3, copy, S6S7
 
 Reads (all under the results folder RESDIR = 1_CGE/OUTPUTS/onestack/, written by the pipeline; CGE_RESDIR overrides):
     <atlas>/results.json, <atlas>/tables/*.csv, cache/<atlas>.npz, summary_all_atlases.csv,
-    parcellations/anat_stpt300/{parcellation.npy, parcel_regions.csv}, and the atlas segmentations in downstream/DATA/resliced_2024/
+    PARCDIR/anat_stpt300/{parcellation.npy, parcel_regions.csv} (PARCDIR = OUTPUTS/fullvox_ninit5/parcellations, CGE_PARCDIR overrides),
+    and the atlas segmentations in downstream/DATA/resliced_2024/
 
 Writes:
     tables  -> RESDIR/summary/   T0_all_parcellations.{csv,md,png}, README.md
@@ -43,6 +44,8 @@ import run_cge_vs_distance as runner                           # noqa: E402  sum
 ROOT1 = os.path.normpath(os.path.join(HERE, '..')) + '/'    # 1_CGE/
 RESDIR = runner.RESDIR                                         # OUTPUTS/onestack (env CGE_RESDIR overrides)
 SUMDIR = RESDIR + '/summary'                                   # tables
+# parcellations and gene matrices: written by make_anat_parcellations.py, read by CGE_vs_distance.ipynb (PARC)
+PARCDIR = os.environ.get('CGE_PARCDIR', ROOT1 + 'OUTPUTS/fullvox_ninit5/parcellations')
 FIGDIR = os.environ.get('CGE_FIGDIR', ROOT1 + 'VIS/onestack')  # figures
 SUB = {k: f'{FIGDIR}/{k}' for k in ['fig3', 'across_parcellations', 'parcellation_checks', 'supplementary_anat_stpt300']}
 SEGDIR = os.path.normpath(os.path.join(HERE, '../../DATA/resliced_2024')) + '/'
@@ -99,7 +102,7 @@ def build_table(refresh=True):
                      'parcel volume CV': r['parcel_volume_cv'],
                      'λ (mm) [95% CI]': f"{s['lam']:.2f} [{s['lam_lo']:.2f}–{s['lam_hi']:.2f}]" if s is not None else 'not run',
                      'λ, Lau et al. pipeline (mm)': f"{s['lam_lau_exact']:.2f}" if s is not None else '',
-                     'saved at': r['saved_at'].replace('/home/username/projects_mnt/shimogori_adult/postprocessing/downstream/1_CGE/OUTPUTS/', 'OUTPUTS/')})
+                     'saved at': r['saved_at'].replace(ROOT1 + 'OUTPUTS/', 'OUTPUTS/')})
     TABLE = pd.DataFrame(rows)
     order = {'anat': 0, 'comparison: boundaries ignored': 1, 'anat, rounded down': 2}
     TABLE = TABLE.sort_values(['group', 'parcellation'], key=lambda c: c.map(order) if c.name == 'group' else c).reset_index(drop=True)
@@ -304,11 +307,11 @@ def fig3():
     A, lam, f0 = R['primary']['A'], R['primary']['lam'], R['primary']['f0']; lo, hi = R['uncertainty']['twoway']['lam']['lo'], R['uncertainty']['twoway']['lam']['hi']
     xs, ys, _, _ = cg.binned(dd, cc, 20); xx = np.linspace(dd.min(), dd.max(), 300)
     # region of every analysed parcel (for the region ticks of panel d); parcels are in label order, i.e. region after region
-    reg = pd.read_csv(f'{RESDIR}/parcellations/{PRIMARY_ATLAS}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
+    reg = pd.read_csv(f'{PARCDIR}/{PRIMARY_ATLAS}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
     preg = reg.loc[d['labels']].values
     preg_s = np.array([SHORT.get(r, r) for r in preg])
     sc = R['scaling']; mouse = pd.DataFrame(sc['mouse']); human = sc['human']; lau = R['lau_exact']
-    parc = np.load(f'{RESDIR}/parcellations/{PRIMARY_ATLAS}/parcellation.npy')
+    parc = np.load(f'{PARCDIR}/{PRIMARY_ATLAS}/parcellation.npy')
 
     def panel_a(ax):
         """all pairs (blue), 20 binned means (black), fit A·exp(−d/λ) + f0 to all pairs (red)"""
@@ -373,8 +376,8 @@ def copy_made_elsewhere():
     for f in sorted(glob.glob(f'{RESDIR}/{PRIMARY_ATLAS}/figures/S*')):
         shutil.copy2(f, SUB['supplementary_anat_stpt300']); n += 1
     for f in ['overview_parcellations.png', 'overview_parcel_volumes.png']:
-        if os.path.exists(f'{RESDIR}/parcellations/{f}'):
-            shutil.copy2(f'{RESDIR}/parcellations/{f}', SUB['parcellation_checks']); n += 1
+        if os.path.exists(f'{PARCDIR}/{f}'):
+            shutil.copy2(f'{PARCDIR}/{f}', SUB['parcellation_checks']); n += 1
     print(f'copied {n} figures made elsewhere into {FIGDIR}')
 
 

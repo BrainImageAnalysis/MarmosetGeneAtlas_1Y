@@ -1,12 +1,15 @@
 #!/bin/bash
 # Full CGE run: one ISH stack per gene (cge_gene_exclusions_onestack.txt), d_max = A-P extent.
-# Inputs (parcellations, gene matrices) are read only. Outputs: OUTPUTS/onestack/ and VIS/onestack/.
-# Nothing in OUTPUTS/fullvox_ninit5, VIS/fullvox_ninit5 or VIS/FOR_MANUSCRIPT is written.
+# Outputs: OUTPUTS/onestack/ and VIS/onestack/; the parcellations and gene matrices are in
+# OUTPUTS/fullvox_ninit5/parcellations/ (made in step A if they are missing, otherwise read only).
+# Nothing in VIS/FOR_MANUSCRIPT is written.
 #
 # Usage: bash run_all.sh        (no arguments)
-# Needs the environment ~/.venvs/shimogori-cge with the Jupyter kernel shimogori-cge (env/setup_env.sh), and the
-# parcellations and gene matrices made by make_anat_parcellations.py.
+# Needs the environment ~/.venvs/shimogori-cge with the Jupyter kernel shimogori-cge (bash env/setup_env.sh), and the
+# input files listed in make_anat_parcellations.py and in the DATASETS cell of CGE_vs_distance.ipynb.
 # Steps, in this order (set -e: the script stops at the first step that fails):
+#   A         make_anat_parcellations.py       the anat_* parcellations and their gene matrices
+#                                              -> OUTPUTS/fullvox_ninit5/parcellations/ (existing ones are kept)
 #   B1        run_cge_vs_distance.py --atlas anat_stpt300 --reparc
 #                                              CGE_vs_distance.ipynb for the primary parcellation, with its section 9
 #                                              (re-parcellation from voxels) -> OUTPUTS/onestack/anat_stpt300/
@@ -27,10 +30,12 @@
 #                                              VIS/onestack/; executed copy -> VIS/onestack/print_layout/Fig3_print_layout_executed.ipynb
 set -e
 cd "$(dirname "$0")"
-PY=~/.venvs/shimogori-cge/bin/python
-JUP=~/.venvs/shimogori-cge/bin/jupyter
+# python and jupyter of the environment made by env/setup_env.sh; set PY and JUP to use another one
+PY=${PY:-$HOME/.venvs/shimogori-cge/bin/python}
+JUP=${JUP:-$HOME/.venvs/shimogori-cge/bin/jupyter}
 RES=../OUTPUTS/onestack
 echo "== start $(date)"
+echo "== A parcellations and gene matrices (existing ones are kept)"; $PY make_anat_parcellations.py
 echo "== B1 primary (with section 9 re-parcellation)"; $PY run_cge_vs_distance.py --atlas anat_stpt300 --reparc
 echo "== B2 all other parcellations $(date)";            $PY run_cge_vs_distance.py --atlas all
 echo "== C1 connectivity sensitivity $(date)"

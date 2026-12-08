@@ -9,7 +9,7 @@ Only the parcels that were analysed are kept (labels = cache/<atlas>.npz -> labe
 So the two subsets of anat_stpt300 (anat_stpt300_cortex / _subcortex) show only their own parcels, and
 anatsep290 shows 290 parcels (its label-0 parcel is part of the background).
 
-Run:   cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python export_parcellations_nifti.py
+Run:   cd 1_CGE/CODE && python export_parcellations_nifti.py
 Reads (RESDIR = the results folder of make_figures.py, OUTPUTS/onestack unless CGE_RESDIR is set):
        RESDIR/summary/T0_all_parcellations.csv ('saved at' = source file),
        RESDIR/cache/<atlas>.npz, DATA/resliced_2024/STPT_..._resliced2024.nii.gz

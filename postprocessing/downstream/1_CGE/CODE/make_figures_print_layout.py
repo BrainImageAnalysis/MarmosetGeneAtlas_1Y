@@ -27,7 +27,7 @@ height; region check of the CGE matrix; copies the result to VIS/FOR_MANUSCRIPT/
 drawn from upsampled slices and the svg rasters are written at 600 dpi; Fig. 3 shows PC1–5.
 
 Run everything (about 1 min, reads only saved outputs):
-    cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python make_figures_print_layout.py [--pcs 1,4]
+    cd 1_CGE/CODE && python make_figures_print_layout.py [--pcs 1,4]
 Writes (FIGDIR and RESDIR as in make_figures.py):
         FIGDIR/print_layout/
             Fig3_matrix_first.{png,svg}, Fig_cortex_only.{png,svg}, Fig_subcortex_only.{png,svg}, PCmaps_<atlas>.{png,svg}
@@ -86,7 +86,7 @@ def load(atlas):
     d = dict(np.load(f'{mf.RESDIR}/cache/{atlas}.npz', allow_pickle=True))
     C, _ = cg.cge_matrix(d['G'], d['vol'], **mf.PRIM)
     D = cg.centroid_distances(d['comw']); dd, cc, _ = cg.pairs(C, D)
-    reg = pd.read_csv(f'{mf.RESDIR}/parcellations/{atlas}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
+    reg = pd.read_csv(f'{mf.PARCDIR}/{atlas}/parcel_regions.csv').set_index('label')['region_name'].str.split(' \\(').str[0]
     preg = np.array([SHORT.get(r, r) for r in reg.loc[d['labels']].values])
     order = np.argsort([ORDER.index(r) for r in preg], kind='stable')   # region by region, label order within a region
     # PCs of the normalised parcel x gene matrix used for CGE (genes z-scored, then each parcel z-scored, as cge_matrix)
@@ -95,7 +95,7 @@ def load(atlas):
     X = (X - X.mean(1, keepdims=True)) / X.std(1, ddof=1, keepdims=True)
     S, Vk, _, ev = cg.pca_scores(X, k=5)
     # parcel centroids in voxels of the parcellation grid (same axes as the slices)
-    parc = np.load(f'{mf.RESDIR}/parcellations/{atlas}/parcellation.npy')
+    parc = np.load(f'{mf.PARCDIR}/{atlas}/parcellation.npy')
     idx = np.nonzero(parc); lab = parc[idx]
     n = np.bincount(lab, minlength=parc.max() + 1).astype(float)
     cen = np.stack([np.bincount(lab, weights=i, minlength=parc.max() + 1) / np.maximum(n, 1) for i in idx], 1)[d['labels']]
@@ -133,7 +133,7 @@ def region_table(P, atlas, seg=None):
       short         abbreviation drawn in the figure (SHORT, from make_figures.py)
       atlas_check   share of the parcels' voxels whose STPT segmentation label equals the region id in parcel_regions.csv
                     (1.0 = every voxel of every parcel of this block lies in that region)"""
-    reg = pd.read_csv(f'{mf.RESDIR}/parcellations/{atlas}/parcel_regions.csv').set_index('label')
+    reg = pd.read_csv(f'{mf.PARCDIR}/{atlas}/parcel_regions.csv').set_index('label')
     o = P['order']; lab = P['labels'][o]; names = P['preg'][o]
     seg = np.asarray(nib.load(STPT_SEG).dataobj)[CROP].astype(int) if seg is None else seg
     m = P['parc'] > 0; pv = P['parc'][m]; sv = seg[m]

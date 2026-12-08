@@ -33,7 +33,7 @@ import numpy as np
 #   ATLAS      atlas segmentation of the BMCR template; ATLAS_LUT: its label table
 #   OUT        output folder of the rank selection
 #   VOL_SHAPE  grid of the gene volumes: left hemisphere, 0.1 mm voxels
-DOWNSTREAM = '/home/username/projects_mnt/shimogori_adult/postprocessing/downstream'
+DOWNSTREAM = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))   # postprocessing/downstream of this repository
 RAW = DOWNSTREAM + '/1_CGE/OUTPUTS/FOR_REVISIONS/rosa_revision_20250408/WHOLEBRAIN/0stpt_w_added_kmeans_regionbyregion_1_WHOLEBRAIN.npy'
 SAVED_X = DOWNSTREAM + '/3_clustering_NMF/OUTPUTS/cluster_MIPs/OUT_4_koike/all_genes_norm_4nmf2.pt'
 ATLAS = DOWNSTREAM + '/DATA/resliced_2024/STPT_population_average-atlas_segmentation_resliced2024.nii.gz'
@@ -71,7 +71,8 @@ def downsample2(X):
 
 
 # ---- brain-masked versions (cluster_genes_nmf_brainmask_select_k.ipynb) ---------------------------------
-MASK_FILE = '/home/username/projects_mnt/shimogori_adult/gene_avg_sym_2024_resliced_mask2.nii.gz'
+# brain mask on the BMCR grid, in the root folder of the repository
+MASK_FILE = os.path.normpath(os.path.join(DOWNSTREAM, '..', '..', 'gene_avg_sym_2024_resliced_mask2.nii.gz'))
 
 
 def load_brain_mask():

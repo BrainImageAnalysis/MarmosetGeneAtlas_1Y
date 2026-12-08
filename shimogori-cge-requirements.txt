@@ -1,4 +1,6 @@
 # Python 3.12.14
+# torch==2.15.0+cpu is on the PyTorch CPU index:
+--extra-index-url https://download.pytorch.org/whl/cpu
 ImageIO==2.38.1
 Jinja2==3.1.6
 MarkupSafe==3.0.3

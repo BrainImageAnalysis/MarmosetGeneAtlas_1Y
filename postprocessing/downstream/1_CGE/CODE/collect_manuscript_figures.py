@@ -5,16 +5,16 @@
 
 The files are COPIES of figures made by make_figures.py, make_figures_print_layout.py and the analysis notebook
 (sources listed in FIGURES below and in VIS/FOR_MANUSCRIPT/README.md). Rerun this script after remaking any of them:
-    cd 1_CGE/CODE && ~/.venvs/shimogori-cge/bin/python collect_manuscript_figures.py
+    cd 1_CGE/CODE && python collect_manuscript_figures.py
 
-Reads:  VIS/fullvox_ninit5/<source>.png and .svg (SRC; the sources are the third entry of each row of FIGURES / ALTERNATIVES)
+Reads:  VIS/onestack/<source>.png and .svg (SRC; the sources are the third entry of each row of FIGURES / ALTERNATIVES)
 Writes: the copies, and VIS/FOR_MANUSCRIPT/README.md (table of file name, figure label and source)
 """
 import os, shutil, filecmp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIS = os.path.normpath(os.path.join(HERE, '..', 'VIS'))
-SRC = os.path.join(VIS, 'fullvox_ninit5')
+SRC = os.path.join(VIS, 'onestack')        # figures of run_all.sh (CGE_FIGDIR in make_figures.py)
 DST = os.path.join(VIS, 'FOR_MANUSCRIPT')
 
 # (file name in VIS/FOR_MANUSCRIPT, tex label, source without extension relative to SRC)
@@ -57,7 +57,7 @@ def copy(items, dst):
                     d = os.path.join(dst, f'{name}_regenerated.svg')
                     print(f'{name}.svg was edited in Inkscape: left as it is; new version written to', os.path.basename(d))
                 shutil.copy2(s, d)
-        rows.append(f'| `{name}.png/.svg` | {label} | `fullvox_ninit5/{src}` |')
+        rows.append(f'| `{name}.png/.svg` | {label} | `onestack/{src}` |')
     return rows
 
 
@@ -71,8 +71,7 @@ def main():
         'Written by `CODE/collect_manuscript_figures.py`. File names are the ones used for the',
         'manuscript figures.',
         'Every file is a copy; the source (under `VIS/`) is in the last column.',
-        'Data: full-voxel / n_init = 5 run,',
-        'primary `anat_stpt300`, λ = 3.08 mm [2.62–3.78].',
+        'Data: the run with one ISH stack per gene (`OUTPUTS/onestack`), primary `anat_stpt300`.',
         '',
         '| file | figure in the tex | copied from |',
         '|---|---|---|',

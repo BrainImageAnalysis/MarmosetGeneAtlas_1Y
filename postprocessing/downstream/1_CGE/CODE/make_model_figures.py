@@ -2,7 +2,7 @@
 
 Run:
     cd 1_CGE/CODE
-    ~/.venvs/shimogori-cge/bin/python make_model_figures.py
+    python make_model_figures.py
 
 Reads only saved outputs (nothing is refitted except the curves drawn, which use the same cge_core.fit_model as the
 pipeline): RESDIR/cache/anat_stpt300.npz and RESDIR/<parcellation>/tables/T2_model_comparison.csv
