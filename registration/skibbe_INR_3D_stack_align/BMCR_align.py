@@ -79,7 +79,7 @@ def load_img(fn,affine=None):
 #outfn = '/disk/skibbe/DATA/ISH_nora_adult/asobi/'
 #outfn = args.fd_out
 moving_fn = args.moving
-target_fn = '/home/username/projects_mnt/skibbe_database/template/STPT/new_ref_bl.nii'  # was /disk/skibbe/DATA/ISH_nora_adult/database/template/STPT/new_ref_bl.nii
+target_fn = os.environ.get('SHIMO_TEMPLATE', '/path/to/new_ref_bl.nii')  # backlit template of the BMCR; set the environment variable SHIMO_TEMPLATE
 #results_path = args.moved
 output_dir = args.results
 
