@@ -19,9 +19,9 @@ Steps of main():
   5. TrainLoop.run_loop: train one model per fold for 300 epochs.
 The testing stacks are not used by this script.
 
-Inputs: /home/username/shimogori/shimogori_P0/p0_char_screen_list.txt (list of image stack folders, read
+Inputs: the file P0_STACK_LIST of train_util_get_files.py (list of image stack folders, read
   by train_util_get_files.py) and the PNG files of the image and label stacks.
-Outputs: written by train_loop.py to /home/username/shimogori/shimogori_adult/segmentation/runs/, one
+Outputs: written by train_loop.py to segmentation/runs/, one
   folder per fold: model weights, loss values, Dice values and figures.
 
 Usage:
@@ -75,7 +75,6 @@ from monai.inferers import SimpleInferer, SlidingWindowInferer
 from monai.losses import DiceLoss
 from monai.networks.nets import UNet
 from monai.transforms import (
-    AddChanneld,
     Activationsd,
     EnsureChannelFirstd,
     AsDiscreted,
@@ -121,7 +120,7 @@ plt.rcParams["figure.figsize"] = plt.rcParamsDefault["figure.figsize"]
 
 # Modules of this package; the folder of the package is added to the import path
 import sys
-sys.path.append("/home/username/shimogori/shimogori_adult/segmentation/unet2d/")
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # folder of this package
 from train_util_get_files import (
     get_gene_list,
     train_test_split,

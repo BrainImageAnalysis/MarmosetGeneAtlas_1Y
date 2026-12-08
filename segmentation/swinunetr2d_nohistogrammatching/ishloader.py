@@ -50,7 +50,8 @@ import torchvision.transforms.functional as tf
 
 # dataset class, imported from a module in the segmentation folder
 import sys
-sys.path.append('/home/username/shimogori/shimogori_adult/segmentation/')
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # segmentation/
 from ishDataset_flex import ishDataset_flex
 
 

@@ -8,7 +8,7 @@ A stack is a folder of PNG files, one file per section. The label folder has the
 folder with 'image' replaced by 'label'.
 
 Called by segmentation_train.py (steps 0 to 3).
-Input: /home/username/shimogori/shimogori_P0/p0_char_screen_list.txt, one stack per line. The lines that
+Input: the file P0_STACK_LIST (set below), one stack per line. The lines that
 contain 'done' are used; the folder path is the text before '  --'.
 Output: lists of folder paths. No files are written.
 
@@ -16,6 +16,10 @@ The copies in `unet2d/` and `unet3d/` differ from this file in the text of the p
 """
 
 import os
+
+# List of the neonatal image stacks (one folder path per line; see the docstring above). Set this to your own
+# file, or set the environment variable P0_STACK_LIST.
+P0_STACK_LIST = os.environ.get('P0_STACK_LIST', '/home/username/shimogori/shimogori_P0/p0_char_screen_list.txt')
 import re
 import glob
 import random
@@ -38,7 +42,7 @@ def get_gene_list():
     """
     print('....... in get_gene_list')
     path_ls = []
-    with open('/home/username/shimogori/shimogori_P0/p0_char_screen_list.txt','r') as f:
+    with open(P0_STACK_LIST,'r') as f:
         for line in f:
             if 'done' in line:
                 path_ls.append(line)

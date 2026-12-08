@@ -19,7 +19,7 @@ Training: Dice loss, Adam with learning rate 1e-3, gradient norm clipped at 2. E
 is computed on the validation data and on the training data.
 
 Output: one folder per fold,
-  /home/username/shimogori/shimogori_adult/segmentation/runs/<date>_<time>_unet2d_wtransforms_slurmed/
+  segmentation/runs/<date>_<time>_unet2d_wtransforms_slurmed/
 <date> and <time> are the day and the time at which the training of the fold starts. With
 <specs> = <date>_unet2d_diceloss_epochs_<max_epochs>_fold_<fold>_slurmed the folder holds:
   <specs>_bestmodel.pth                      weights (state dict) with the best validation Dice
@@ -144,7 +144,7 @@ class TrainLoop():
     
         specs = today+'_unet2d_diceloss_epochs_'+str(self.max_epochs)+'_fold_'+str(index)+'_slurmed'
     
-        workdir = '/home/username/shimogori/shimogori_adult/segmentation/runs/'
+        workdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'runs') + '/'  # segmentation/runs/
         odir = workdir+today+'_'+whattime+'_unet2d_wtransforms_slurmed/'
         os.makedirs(odir, exist_ok=True)
         
