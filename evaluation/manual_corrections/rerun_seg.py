@@ -165,7 +165,7 @@ def build_model(kind):
     charunet     custom 3D U-Net
     unet2d, unet3d  MONAI UNet;  swin2d  MONAI SwinUNETR"""
     import torch.nn as nn, torch
-    if kind == "contrastive":   # segmentation/contrastive_learning/INFERENCE/inference_n1.py
+    if kind == "contrastive":   # segmentation/contrastive_learning/INFERENCE/inference_contrastive.py
         def cbr(i, o):
             """Conv 3x3 + BatchNorm + LeakyReLU."""
             return nn.Sequential(nn.Conv2d(i, o, 3, 1, padding="same", bias=True), nn.BatchNorm2d(o), nn.LeakyReLU())
