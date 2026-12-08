@@ -22,7 +22,7 @@ import nibabel as nib
 import argparse
 
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
 # `ants.apply_transforms` is replaced by `myapply` of registration/myapply3.py.
 from myapply3 import myapply
 ants.apply_transforms = myapply

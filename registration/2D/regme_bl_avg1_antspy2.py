@@ -29,7 +29,7 @@ import nibabel as nib
 import argparse
 
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
 from myregfun4 import myreg
 ants.registration = myreg
 from myapply3 import myapply

@@ -5,9 +5,10 @@
 script.
 
 Command line:
-    python apply_avg3D_01_antspy.py --POSTTRAFO <transform> --REF_N <reference.nii> --MOVE_N <stack.nii.gz> --OUT <out.nii.gz>
+    python apply_avg3D_01_antspy.py --POSTTRAFO <prefix> --REF_N <reference.nii> --MOVE_N <stack.nii.gz> --OUT <out.nii.gz>
 
-    --POSTTRAFO   transform, read with `ants.read_transform`
+    --POSTTRAFO   prefix of the transform written by `regme_avg3D_01_antspy.py`; the file `<prefix>Composite.h5` is
+                  applied with `ants.apply_transforms`
     --REF_N       reference volume that defines the output grid
     --MOVE_N      stack that is transformed
     --OUT         file to write
@@ -23,19 +24,19 @@ import nibabel as nib
 import argparse
 
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
 from myregfun3 import myreg
 ants.registration = myreg
 
 
 def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
-    """Transform the stack MOVE_N onto the grid of REF_N with POSTTRAFO and write it to OUT."""
+    """Transform the stack MOVE_N onto the grid of REF_N with `<POSTTRAFO>Composite.h5` and write it to OUT."""
 
     MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 3)), 'Normalize')
     REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
 
-    tx = ants.read_transform(POSTTRAFO)
-    warped = tx.apply_to_image(MOVE, REF, interpolation='linear')
+    warped = ants.apply_transforms(fixed=REF, moving=MOVE, transformlist=[POSTTRAFO+'Composite.h5'],
+                                   interpolator='linear', defaultvalue=0)
 
 
     ants.image_write(warped, OUT)

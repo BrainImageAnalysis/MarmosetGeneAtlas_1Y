@@ -4,9 +4,10 @@
 the registered grey-value image of that section. It submits `call_apply_2D_antspy.sh`, which runs this script.
 
 Command line:
-    python apply_2D_antspy.py --POSTTRAFO <transform> --FIXED_N <target.nii.gz> --MOVE_N <moving.nii.gz> --OUT <out.nii.gz>
+    python apply_2D_antspy.py --POSTTRAFO <prefix> --FIXED_N <target.nii.gz> --MOVE_N <moving.nii.gz> --OUT <out.nii.gz>
 
-    --POSTTRAFO   transform, passed to `ants.apply_transforms` as `transformlist`
+    --POSTTRAFO   prefix of the transform of the 2D registration (`.../trafo/trafo_img_<n>`); the file
+                  `<prefix>Composite.h5` is applied with `ants.apply_transforms`
     --FIXED_N     2D image that defines the output grid
     --MOVE_N      2D image that is transformed
     --OUT         file to write
@@ -22,13 +23,13 @@ import nibabel as nib
 import argparse
 
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
 from myregfun3 import myreg
 ants.registration = myreg
 
 
 def run_reg(POSTTRAFO, FIXED_N, MOVE_N, OUT):
-    """Transform the image MOVE_N onto the grid of FIXED_N with POSTTRAFO and write it to OUT."""
+    """Transform the image MOVE_N onto the grid of FIXED_N with `<POSTTRAFO>Composite.h5` and write it to OUT."""
 
     MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1)), 'Normalize')
     FIXED = ants.iMath(ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.)), 'Normalize')
@@ -36,7 +37,7 @@ def run_reg(POSTTRAFO, FIXED_N, MOVE_N, OUT):
 
     warped = ants.apply_transforms(fixed=FIXED,
                                   moving=MOVE,
-                                  transformlist=POSTTRAFO,
+                                  transformlist=POSTTRAFO+'Composite.h5',
                                   interpolator='linear',
                                   defaultvalue=1,
                                   verbose=True)

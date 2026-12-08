@@ -21,19 +21,22 @@
 #   MOVE_N     moving image: backlit section (NIfTI)
 #   OUT        registered backlit section to write (NIfTI)
 #
-# Set the folder in the cd line below to the folder of this script.
+# The script changes to its own folder before it runs the Python script.
 
-srun echo "sh POSTTRAFO:" $POSTTRAFO
-srun echo "sh FNAME:" $FNAME
-srun echo "sh FIXED_N:" $FIXED_N
-srun echo "sh MOVE_N:" $MOVE_N
-srun echo "sh OUT:" $OUT
+# Inside a SLURM job the commands run with srun; without SLURM they run directly.
+if [ -n "$SLURM_JOB_ID" ]; then RUN=srun; else RUN=""; fi
+
+$RUN echo "sh POSTTRAFO:" $POSTTRAFO
+$RUN echo "sh FNAME:" $FNAME
+$RUN echo "sh FIXED_N:" $FIXED_N
+$RUN echo "sh MOVE_N:" $MOVE_N
+$RUN echo "sh OUT:" $OUT
 
 
 
 # run python script
-cd /home/username/shimogori/shimogori_adult/registration/2D/
-srun python regme_bl_avg1_antspy2.py --FNAME $FNAME --POSTTRAFO $POSTTRAFO --FIXED_N $FIXED_N --MOVE_N $MOVE_N --OUT $OUT
+cd "$(dirname "$(readlink -f "$0")")"
+$RUN python regme_bl_avg1_antspy2.py --FNAME $FNAME --POSTTRAFO $POSTTRAFO --FIXED_N $FIXED_N --MOVE_N $MOVE_N --OUT $OUT
 
 
 

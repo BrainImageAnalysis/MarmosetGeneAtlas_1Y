@@ -21,17 +21,20 @@
 #   fixed_n    fixed image: registered backlit section smoothed across sections (out/01_backlit/10/filterd/)
 #   move_n     moving image: gene section (NIfTI)
 #
-# Set the folder in the cd line below to the folder of this script.
+# The script changes to its own folder before it runs the Python script.
 
-srun echo "sh POSTTRAFO:" $POSTTRAFO
-srun echo "sh OUT:" $OUT
-srun echo "sh fixed_n:" $fixed_n
-srun echo "sh move_n:" $move_n
+# Inside a SLURM job the commands run with srun; without SLURM they run directly.
+if [ -n "$SLURM_JOB_ID" ]; then RUN=srun; else RUN=""; fi
+
+$RUN echo "sh POSTTRAFO:" $POSTTRAFO
+$RUN echo "sh OUT:" $OUT
+$RUN echo "sh fixed_n:" $fixed_n
+$RUN echo "sh move_n:" $move_n
 
 
 # run python script
-cd /home/username/shimogori/shimogori_adult/registration/2D/
-srun python regme_gene01_affineinit_antspy2.py --POSTTRAFO $POSTTRAFO --OUT $OUT --fixed_n $fixed_n --move_n $move_n
+cd "$(dirname "$(readlink -f "$0")")"
+$RUN python regme_gene01_affineinit_antspy2.py --POSTTRAFO $POSTTRAFO --OUT $OUT --fixed_n $fixed_n --move_n $move_n
 
 
 

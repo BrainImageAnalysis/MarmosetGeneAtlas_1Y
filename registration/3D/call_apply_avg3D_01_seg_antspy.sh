@@ -11,11 +11,14 @@
 # Run as a SLURM job by align_interpolated_seg_stacks_2_bmcr and align_interpolated_seg_stacks_2_bmcr_tsure in
 # ISH_3D_recon_adult-3D.ipynb.
 
-srun echo "POSTTRAFO:" $POSTTRAFO
-srun echo "REF_N:" $REF_N
-srun echo "MOVE_N:" $MOVE_N
-srun echo "OUT:" $OUT
+# Inside a SLURM job the commands run with srun; without SLURM they run directly.
+if [ -n "$SLURM_JOB_ID" ]; then RUN=srun; else RUN=""; fi
+
+$RUN echo "POSTTRAFO:" $POSTTRAFO
+$RUN echo "REF_N:" $REF_N
+$RUN echo "MOVE_N:" $MOVE_N
+$RUN echo "OUT:" $OUT
 
 # run python script
-cd /home/username/shimogori/shimogori_adult/registration/3D/
-srun python apply_avg3D_01_seg_antspy.py --POSTTRAFO $POSTTRAFO --REF_N $REF_N --MOVE_N $MOVE_N --OUT $OUT
+cd "$(dirname "$(readlink -f "$0")")"
+$RUN python apply_avg3D_01_seg_antspy.py --POSTTRAFO $POSTTRAFO --REF_N $REF_N --MOVE_N $MOVE_N --OUT $OUT

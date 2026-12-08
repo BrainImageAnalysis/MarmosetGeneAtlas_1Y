@@ -11,7 +11,7 @@ Command line:
     --POSTTRAFO   prefix of the transform files to write; the composite transform is `<prefix>Composite.h5`
 
 Both volumes are read with a voxel spacing of 1 and scaled to the range 0 to 1 (`iMath Normalize`). The registration
-runs with `myreg` of `registration/myregfun3.py` (transform type `ish_3d_apply3D`). The warped stack is resampled with
+runs with `myreg` of `registration/myregfun3.py` (transform type `ish_avg_01_backlit`). The warped stack is resampled with
 linear interpolation; voxels that fall outside the moving stack get the value 1.
 """
 import ants
@@ -22,7 +22,7 @@ import nibabel as nib
 import argparse
 
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
 # `ants.registration` is replaced by `myreg` of registration/myregfun3.py.
 from myregfun3 import myreg
 ants.registration = myreg
@@ -34,7 +34,7 @@ def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
     MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 1)), 'Normalize')
     REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
 
-    reg_3d_cmp_avg3D = ants.registration(fixed=REF, moving=MOVE, type_of_transform='ish_3d_apply3D',
+    reg_3d_cmp_avg3D = ants.registration(fixed=REF, moving=MOVE, type_of_transform='ish_avg_01_backlit',
                                          outprefix=POSTTRAFO,
                                          write_composite_transform=1, verbose=True)
 

@@ -40,7 +40,7 @@ from ants import utils
 from ants.core import ants_image as iio
 from ants import core
 
-sys.path.insert(0, '/home/username/shimogori/shimogori_adult/registration/')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # registration/
 from myapply3 import myapply
 ants.apply_transforms = myapply
 

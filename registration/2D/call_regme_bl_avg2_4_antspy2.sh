@@ -27,23 +27,26 @@
 # and call_regme_bl_avg2_4_antspy2.sh (states 5 and higher, SyN) take the same variables and differ in the
 # python script they run.
 #
-# Set the folder in the cd line below to the folder of this script.
+# The script changes to its own folder before it runs the Python script.
 
-srun echo "sh PRETRAFO:" $PRETRAFO
-srun echo "sh POSTTRAFO:" $POSTTRAFO
-srun echo "sh BL0_N:" $BL0_N
-srun echo "sh BL2_N:" $BL2_N
-srun echo "sh FIXED_N:" $FIXED_N
-srun echo "sh BLFIL_N:" $BLFIL_N
-srun echo "sh MOVE_N:" $MOVE_N
-srun echo "sh OUT:" $OUT
+# Inside a SLURM job the commands run with srun; without SLURM they run directly.
+if [ -n "$SLURM_JOB_ID" ]; then RUN=srun; else RUN=""; fi
+
+$RUN echo "sh PRETRAFO:" $PRETRAFO
+$RUN echo "sh POSTTRAFO:" $POSTTRAFO
+$RUN echo "sh BL0_N:" $BL0_N
+$RUN echo "sh BL2_N:" $BL2_N
+$RUN echo "sh FIXED_N:" $FIXED_N
+$RUN echo "sh BLFIL_N:" $BLFIL_N
+$RUN echo "sh MOVE_N:" $MOVE_N
+$RUN echo "sh OUT:" $OUT
 
 
 
 
 # run python script
-cd /home/username/shimogori/shimogori_adult/registration/2D/
-srun python regme_bl_avg2_4_antspy2.py --PRETRAFO $PRETRAFO --POSTTRAFO $POSTTRAFO --BL0_N $BL0_N --BL2_N $BL2_N --FIXED_N $FIXED_N --BLFIL_N $BLFIL_N --MOVE_N $MOVE_N --OUT $OUT 
+cd "$(dirname "$(readlink -f "$0")")"
+$RUN python regme_bl_avg2_4_antspy2.py --PRETRAFO $PRETRAFO --POSTTRAFO $POSTTRAFO --BL0_N $BL0_N --BL2_N $BL2_N --FIXED_N $FIXED_N --BLFIL_N $BLFIL_N --MOVE_N $MOVE_N --OUT $OUT 
 
 
 
