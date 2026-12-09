@@ -12,8 +12,8 @@ Command line:
     --MOVE_N      2D image that is transformed
     --OUT         file to write
 
-Both images are read with a pixel spacing of 1 and scaled to the range 0 to 1 (`iMath Normalize`). The interpolation
-is linear; pixels that fall outside the moving image get the value 1.
+Both images are read with a pixel spacing of 1; their values are not rescaled. The interpolation is linear; pixels
+that fall outside the moving image get the value 1.
 """
 import ants
 import os
@@ -31,8 +31,8 @@ ants.registration = myreg
 def run_reg(POSTTRAFO, FIXED_N, MOVE_N, OUT):
     """Transform the image MOVE_N onto the grid of FIXED_N with `<POSTTRAFO>Composite.h5` and write it to OUT."""
 
-    MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1)), 'Normalize')
-    FIXED = ants.iMath(ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.)), 'Normalize')
+    MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
+    FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
 
 
     warped = ants.apply_transforms(fixed=FIXED,
