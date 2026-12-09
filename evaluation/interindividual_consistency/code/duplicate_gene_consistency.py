@@ -28,7 +28,7 @@ Inputs (paths in the constants below)
   GENE_ROOT/<GENE>_1Y_<marmoset number>-<compartment>/bmcr_map.nii.gz   one folder per gene map
   BRAIN_MASK   brain mask on the BMCR grid
   ATLAS        STPT atlas labels on the BMCR grid (grouped into the coarse regions of COARSE)
-Outputs (in --out, default ../outputs/)
+Outputs (in ../outputs/, the folder that the other scripts of this folder read)
   duplicate_gene_pairs.csv       the genes with two maps and their two marmosets
   maps_used.csv                  every map of the marmosets involved: voxels with p >= 0.5, empty or not
   all_comparisons.csv            one row per comparison and region; kind = same_gene, null_diff_gene or lr_same_map
@@ -38,8 +38,7 @@ Outputs (in --out, default ../outputs/)
 The other scripts of this folder read these tables. Order: this script, volume_matched_metrics.py,
 lr_quality_filter.py, then make_figures.py, make_coronal_figures.py, qc_flag_summary.py and qc_mip_pairs.py.
 
-Run:  ATLAS_DATA=/path/to/MarmosetGeneAtlas_1Y python duplicate_gene_consistency.py  [--out DIR] [--workers N]
-  --out      output folder
+Run:  ATLAS_DATA=/path/to/MarmosetGeneAtlas_1Y python duplicate_gene_consistency.py  [--workers N]
   --workers  number of processes (default 12)
 """
 import argparse, json, multiprocessing as mp, os, re, time
@@ -247,12 +246,11 @@ def _lr_job(folder):
 
 # ----------------------------------------------------------------------------- main
 def main():
-    """Run all comparisons and write the tables and run_info.json to --out."""
+    """Run all comparisons and write the tables and run_info.json to OUT_DEFAULT."""
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=OUT_DEFAULT)
     ap.add_argument('--workers', type=int, default=12)
     args = ap.parse_args()
-    os.makedirs(args.out, exist_ok=True)
+    os.makedirs(OUT_DEFAULT, exist_ok=True)
     t0 = time.time()
 
     # duplicate pairs
@@ -260,7 +258,7 @@ def main():
     pairs = pd.DataFrame([dict(gene=g, map_a=fs[0], map_b=fs[1], mid_a=mid_of(fs[0]), mid_b=mid_of(fs[1]))
                           for g, fs in sorted(dups.items())])
     assert all(len(fs) == 2 for fs in dups.values())
-    pairs.to_csv(os.path.join(args.out, 'duplicate_gene_pairs.csv'), index=False)
+    pairs.to_csv(os.path.join(OUT_DEFAULT, 'duplicate_gene_pairs.csv'), index=False)
     print(pairs.to_string(index=False))
 
     # load every map of the marmosets involved (the null uses all of them); empty maps are left out
@@ -278,7 +276,7 @@ def main():
             if tot > 0:
                 vec[f] = v
     info = pd.DataFrame(info)
-    info.to_csv(os.path.join(args.out, 'maps_used.csv'), index=False)
+    info.to_csv(os.path.join(OUT_DEFAULT, 'maps_used.csv'), index=False)
     print(f'loaded {len(vec)} maps ({info.is_empty.sum()} empty, excluded: {list(info['map'][info.is_empty])}) '
           f'in {time.time()-t0:.0f}s')
 
@@ -306,7 +304,7 @@ def main():
     df = pd.DataFrame(rows)
     lead = ['kind', 'gene_a', 'mid_a', 'gene_b', 'mid_b', 'region']
     df = df[lead + [c for c in df.columns if c not in lead]]
-    df.to_csv(os.path.join(args.out, 'all_comparisons.csv'), index=False)
+    df.to_csv(os.path.join(OUT_DEFAULT, 'all_comparisons.csv'), index=False)
 
     # ---- summary: per duplicate pair, whole brain + regions
     summ = []
@@ -342,7 +340,7 @@ def main():
                 row['rank_soft_dice_a_in_b'], row['rank_soft_dice_b_in_a'] = ranks
             summ.append(row)
     summ = pd.DataFrame(summ)
-    summ.to_csv(os.path.join(args.out, 'summary_by_pair.csv'), index=False)
+    summ.to_csv(os.path.join(OUT_DEFAULT, 'summary_by_pair.csv'), index=False)
 
     # ---- pooled overview per region (same gene vs null vs L/R)
     pooled = []
@@ -359,13 +357,13 @@ def main():
                 row[f'{m}_q25'] = float(v.quantile(.25)) if len(v) else np.nan
                 row[f'{m}_q75'] = float(v.quantile(.75)) if len(v) else np.nan
             pooled.append(row)
-    pd.DataFrame(pooled).to_csv(os.path.join(args.out, 'summary_pooled_by_region.csv'), index=False)
+    pd.DataFrame(pooled).to_csv(os.path.join(OUT_DEFAULT, 'summary_pooled_by_region.csv'), index=False)
 
     json.dump(dict(thresholds=THRESHOLDS, min_vox=MIN_VOX, coarse_regions=COARSE, gene_root=GENE_ROOT,
                    atlas=ATLAS, brain_mask=BRAIN_MASK, n_domain_vox=int(len(D.idx)),
                    runtime_s=round(time.time() - t0)),
-              open(os.path.join(args.out, 'run_info.json'), 'w'), indent=1)
-    print(f'done in {time.time()-t0:.0f}s -> {args.out}')
+              open(os.path.join(OUT_DEFAULT, 'run_info.json'), 'w'), indent=1)
+    print(f'done in {time.time()-t0:.0f}s -> {OUT_DEFAULT}')
 
 
 if __name__ == '__main__':
