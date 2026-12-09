@@ -13,8 +13,9 @@ Command line:
     --MOVE_N      stack that is transformed
     --OUT         file to write
 
-The stack is read with a voxel spacing of (1, 1, 3) and the reference with (1, 1, 1); both are scaled to the range
-0 to 1 (`iMath Normalize`). The interpolation is linear.
+Both volumes are placed in physical space with the voxel sizes and origins of their NIfTI affines and the direction
+matrix diag(-1, -1, 1) (`load_with_geometry`); their values are not rescaled. The transform is applied with
+`myapply` of `registration/myapply3.py`: linear interpolation; voxels that fall outside the stack get the value 1.
 """
 import ants
 import os
@@ -25,19 +26,35 @@ import argparse
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # registration/
-from myregfun3 import myreg
-ants.registration = myreg
+# `ants.apply_transforms` is replaced by `myapply` of registration/myapply3.py.
+from myapply3 import myapply
+ants.apply_transforms = myapply
+
+
+def load_with_geometry(path, reference):
+    """Read a NIfTI volume as an ANTs image in physical space.
+
+    The voxel sizes are the diagonal of the NIfTI affine and the origin is its last column; the direction matrix is
+    diag(-1, -1, 1). For the template (`reference=True`) the first two origin components change sign; those of a
+    section stack are used as stored.
+    """
+    nii = nib.load(path)
+    affine = nii.affine
+    sign = -1 if reference else 1
+    origin = (sign * affine[0, 3], sign * affine[1, 3], affine[2, 3])
+    spacing = (affine[0, 0], affine[1, 1], affine[2, 2])
+    return ants.from_numpy(nii.get_fdata(), spacing=spacing, origin=origin,
+                           direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
 
 
 def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
     """Transform the stack MOVE_N onto the grid of REF_N with `<POSTTRAFO>Composite.h5` and write it to OUT."""
 
-    MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 3)), 'Normalize')
-    REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
+    MOVE = load_with_geometry(MOVE_N, reference=False)
+    REF = load_with_geometry(REF_N, reference=True)
 
-    warped = ants.apply_transforms(fixed=REF, moving=MOVE, transformlist=[POSTTRAFO+'Composite.h5'],
-                                   interpolator='linear', defaultvalue=0)
-
+    warped = ants.apply_transforms(fixed=REF, moving=MOVE, transformlist=POSTTRAFO+'Composite.h5',
+                                   interpolator='linear', defaultvalue=1)
 
     ants.image_write(warped, OUT)
 

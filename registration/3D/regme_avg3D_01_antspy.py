@@ -10,9 +10,10 @@ Command line:
     --OUT         warped backlit stack to write
     --POSTTRAFO   prefix of the transform files to write; the composite transform is `<prefix>Composite.h5`
 
-Both volumes are read with a voxel spacing of 1 and scaled to the range 0 to 1 (`iMath Normalize`). The registration
-runs with `myreg` of `registration/myregfun3.py` (transform type `ish_avg_01_backlit`). The warped stack is resampled with
-linear interpolation; voxels that fall outside the moving stack get the value 1.
+Both volumes are placed in physical space with the voxel sizes and origins of their NIfTI affines and the direction
+matrix diag(-1, -1, 1) (`load_with_geometry`); their values are not rescaled. The registration runs with `myreg` of
+`registration/myregfun3.py` (transform type `ish_avg_01_backlit`). The warped stack is resampled with linear
+interpolation; voxels that fall outside the moving stack get the value 1.
 """
 import ants
 import os
@@ -28,11 +29,27 @@ from myregfun3 import myreg
 ants.registration = myreg
 
 
+def load_with_geometry(path, reference):
+    """Read a NIfTI volume as an ANTs image in physical space.
+
+    The voxel sizes are the diagonal of the NIfTI affine and the origin is its last column; the direction matrix is
+    diag(-1, -1, 1). For the template (`reference=True`) the first two origin components change sign; those of a
+    section stack are used as stored.
+    """
+    nii = nib.load(path)
+    affine = nii.affine
+    sign = -1 if reference else 1
+    origin = (sign * affine[0, 3], sign * affine[1, 3], affine[2, 3])
+    spacing = (affine[0, 0], affine[1, 1], affine[2, 2])
+    return ants.from_numpy(nii.get_fdata(), spacing=spacing, origin=origin,
+                           direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
+
+
 def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
     """Register MOVE_N to REF_N, write the transform with the prefix POSTTRAFO and the warped stack to OUT."""
 
-    MOVE = ants.iMath(ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1, 1)), 'Normalize')
-    REF = ants.iMath(ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(1., 1., 1.)), 'Normalize')
+    MOVE = load_with_geometry(MOVE_N, reference=False)
+    REF = load_with_geometry(REF_N, reference=True)
 
     reg_3d_cmp_avg3D = ants.registration(fixed=REF, moving=MOVE, type_of_transform='ish_avg_01_backlit',
                                          outprefix=POSTTRAFO,
