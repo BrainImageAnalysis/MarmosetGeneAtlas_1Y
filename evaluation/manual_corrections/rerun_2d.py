@@ -21,7 +21,7 @@ Folder layout under --root (default ~/projects_mnt/ISH_reg_pipeline_rerun_noslur
   <root>/<MID>/out/stacks/
 
 Commands
-  prepare  --mid M --cmp C [--fixes input_fixes.csv]
+  prepare  --mid M --cmp C [--fixes <csv>]
       Copy ISH_reg_pipeline_data/<M>/<C>/ to <root>/<M>/<C>/ (refused if it exists) and apply the fixes listed
       for (M, C) in the fixes CSV (columns marmoset,cmp,file,action,source,note):
         action=raw         img_<X> is copied from ISH_reg_pipeline_raw/<M>/<C>/img_<X>; imgR/G/B/RGB_<X> are
@@ -38,7 +38,7 @@ Commands
         action=copy_slice  all five files copied from another slice of the same data folder (source=img_<Y>).
       Also regenerates up to three untouched slices from the middle of the stack and reports whether they equal the
       data files (checks the regeneration).
-  update   --mid M --cmp C --slices NNN,NNN|all --reason "..." [--fixes input_fixes.csv]
+  update   --mid M --cmp C --slices NNN,NNN|all --reason "..." [--fixes <csv>]
       After PNG edits: regenerate those slices of a prepared input (action from the fixes CSV, default regen).
       Old files -> <input>/superseded_<stamp>/; the gene's out/<C>/<state>/ folders and stacks are moved to
       superseded_<stamp>/ (they no longer match the input); logged under "updates" in RERUN_INPUT.json.
@@ -187,6 +187,13 @@ def equal_to_file(arr, path, tol=1e-6):
     return b.shape == arr.shape and float(np.abs(b - arr).max()) <= tol
 
 
+def read_fixes(a):
+    """Rows of the fixes CSV a.fixes for (a.mid, a.cmp); none when no CSV is given."""
+    if a.fixes is None:
+        return []
+    return [r for r in csv.DictReader(open(a.fixes)) if r["marmoset"] == a.mid and r["cmp"] == a.cmp]
+
+
 def cmd_prepare(a):
     """prepare: copy the input folder of one compartment to <root>/<MID>/<cmp>/ and apply the fixes of the fixes CSV.
     Writes RERUN_INPUT.json (what was copied and replaced, with md5s, and the regeneration check) into the new folder."""
@@ -196,8 +203,8 @@ def cmd_prepare(a):
         sys.exit(f"no input folder {src}")
     if os.path.lexists(dst):
         sys.exit(f"refused: {dst} already exists. Delete it yourself or use another --root.")
-    fixes = [r for r in csv.DictReader(open(a.fixes)) if r["marmoset"] == a.mid and r["cmp"] == a.cmp]
-    print(f"{len(fixes)} fixes for {a.mid}/{a.cmp} in {a.fixes}")
+    fixes = read_fixes(a)
+    print(f"{len(fixes)} fixes for {a.mid}/{a.cmp} in {a.fixes or 'no fixes CSV'}")
 
     # build everything in a temporary folder first, rename at the end: a failed prepare leaves no half folder
     tmp = dst.rstrip("/") + f".incomplete_{os.getpid()}/"
@@ -285,7 +292,7 @@ def cmd_update(a):
     want = files if a.slices == "all" else [f"img_{10000 + int(z) * 12 + int(a.cmp[:2]) - 1}.nii.gz" for z in a.slices.split(",")]
     if any(f not in files for f in want):
         sys.exit(f"not in {inp}: {[f for f in want if f not in files]}")
-    rows = {r["file"]: r for r in csv.DictReader(open(a.fixes)) if r["marmoset"] == a.mid and r["cmp"] == a.cmp}
+    rows = {r["file"]: r for r in read_fixes(a)}
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
     # regenerate everything in memory first: a failure leaves the input untouched
     new = {}
@@ -630,7 +637,7 @@ def main():
         s.add_argument("--mid", required=True); s.add_argument("--cmp", required=True)
         s.add_argument("--root", default=ROOT)
         if name in ("prepare", "update"):
-            s.add_argument("--fixes", default=D(HERE, "input_fixes.csv"))
+            s.add_argument("--fixes", default=None, help="CSV of slice fixes; without it no slice is fixed")
         if name == "update":
             s.add_argument("--slices", required=True, help="slice numbers NNN (0-based, as in the PNG names), comma-separated, or 'all'")
             s.add_argument("--reason", required=True, help="recorded in RERUN_INPUT.json")
