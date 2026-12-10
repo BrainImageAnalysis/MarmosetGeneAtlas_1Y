@@ -42,12 +42,6 @@ Output
                         the voxel size of the first and third axis divided by `--no_padding_scale`.
 """
 
-import math
-import random
-import sys
-import os
-import copy
-import types
 import nibabel as nib
 import numpy as np
 import glob

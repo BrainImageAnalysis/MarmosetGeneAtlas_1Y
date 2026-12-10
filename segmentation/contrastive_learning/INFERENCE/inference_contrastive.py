@@ -81,7 +81,6 @@ device
 #%% input folders
 # marmosets: the folders of the data folder that are named like a marmoset ID (e.g. R08_0451) and hold RGB section
 # images (out/<compartment>/3/rgb/)
-# (stored: the IDs listed in data/0mids_w_bls.txt, the marmosets of the last session)
 data_root = pipeline_root+'data/'
 mid_ls = sorted(os.path.basename(p.rstrip('/')) for p in glob.glob(data_root+'R[0-9][0-9]_[0-9][0-9][0-9][0-9]/') if glob.glob(p+'out/*_gene/3/rgb/'))
 print(len(mid_ls), mid_ls)
@@ -236,7 +235,7 @@ for setting in SETTINGS:   # one setting (five models) at a time
     family, n_sigmoid = SETTINGS[setting]
     pth_dict = load_models(models_root+setting+'/')
 
-    for i in range(len(inf_idir_ls)):   # one gene compartment at a time (stored: range(189,len(inf_idir_ls)), the folders left in the last session)
+    for i in range(len(inf_idir_ls)):   # one gene compartment at a time
         f = sorted(glob.glob(inf_idir_ls[i]+'*imgRGB*.nii.gz'))
     
         for z in range(len(f)):   # one section at a time

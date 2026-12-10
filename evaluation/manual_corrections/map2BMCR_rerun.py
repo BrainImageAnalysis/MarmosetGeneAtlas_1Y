@@ -23,22 +23,11 @@ Usage (called by run_manualcorrs.sh):
   --no_padding        write only the template y slices that the warp covers (93..317), sampled --no_padding_scale times
                       finer along x and z, instead of the full template grid
 """
-import os, sys
+import os, sys, glob, argparse
 
-import math
-import random
-import sys
-import os
-import copy
-import types
 import nibabel as nib
 import numpy as np
-import glob
-
 import torch
-
-
-import argparse
 
 
 # ---- command-line arguments

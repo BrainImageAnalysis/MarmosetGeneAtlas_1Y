@@ -44,12 +44,6 @@ Output
                         Without --RGB the volume has the data type (R, G, B).
 """
 
-import math
-import random
-import sys
-import os
-import copy
-import types
 import nibabel as nib
 import numpy as np
 import glob
