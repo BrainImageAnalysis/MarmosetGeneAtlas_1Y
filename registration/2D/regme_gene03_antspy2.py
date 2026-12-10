@@ -25,7 +25,7 @@ images: FIXED_N (weight 1), CMPFIL_N (0.25), BL0_N (0.25) and BL2_N (0.25).
 The registered section is written on the grid of the fixed image with linear interpolation; pixels that fall
 outside the moving image get the value 1.
 
-`regme_gene03_antspy2_slice.py` is the same script with the transform type `ish_state2_slice` (gradient step 0.03).
+`regme_gene03_antspy2_slice.py` is the same script with the transform type `ish_state2_slice` (gradient step 0.02).
 """
 import ants
 import os

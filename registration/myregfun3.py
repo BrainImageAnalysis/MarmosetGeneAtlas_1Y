@@ -19,7 +19,7 @@ Used by `registration/3D/regme_avg3D_01_antspy.py`, `apply_2D_antspy.py` and `ap
 single-section cells at the end of the notebooks in `registration/2D/`.
 
 `myregfun4.py` is the same file except for three options: the SyN gradient step of `ish_state2` (0.05) can be set
-with the environment variable `ISH_SYN_STEP` there, `ish_state2_slice` (SyN gradient step 0.03) is only there, and
+with the environment variable `ISH_SYN_STEP` there, `ish_state2_slice` (SyN gradient step 0.02) is only there, and
 `ish_2d_bl_2_3` passes `-z 1` only here.
 """
 import ants as ants

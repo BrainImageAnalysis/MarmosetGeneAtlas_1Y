@@ -22,7 +22,7 @@ The SyN gradient step of `ish_state2` is 0.05; the environment variable `ISH_SYN
 (`registration/2D/syn_gradient_steps.tsv` lists the value of each compartment of the atlas).
 
 `myregfun3.py` is the same file except for three options: `ish_state2` has a fixed SyN gradient step of 0.05 there,
-`ish_state2_slice` (SyN gradient step 0.03) is only here, and `ish_2d_bl_2_3` passes `-z 1` only there.
+`ish_state2_slice` (SyN gradient step 0.02) is only here, and `ish_2d_bl_2_3` passes `-z 1` only there.
 """
 import ants as ants
 
@@ -1327,7 +1327,7 @@ def myreg(
             args.append("[NA,NA]")             
 
     # ------------------------------------------------------------
-    # ISH option. As ish_state2 with a SyN gradient step of 0.03 (align_ish_slice: chosen sections).
+    # ISH option. As ish_state2 with a SyN gradient step of 0.02 (align_ish_slice: chosen sections).
     elif type_of_transform == "ish_state2_slice":
         args = [
             "-d",
@@ -1347,7 +1347,7 @@ def myreg(
             "-m",
             "Mattes[%s,%s,0.25]" % (BL2, m),
             "-t",
-            "%s[0.03,3,0]" % ('SyN'),
+            "%s[0.02,3,0]" % ('SyN'),
             "-c",
             "[1000x1000x1000x200x100, 1.e-50, 500]",
             "-s",
