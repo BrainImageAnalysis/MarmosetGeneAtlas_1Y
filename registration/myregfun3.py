@@ -18,8 +18,9 @@ Use:
 Used by `registration/3D/regme_avg3D_01_antspy.py`, `apply_2D_antspy.py` and `apply_avg3D_01_antspy.py`, and by the
 single-section cells at the end of the notebooks in `registration/2D/`.
 
-`myregfun4.py` is the same file except for three options: `ish_state2` has a SyN gradient step of 0.05 here and
-0.01 there, `ish_state2_slice` (SyN gradient step 0.03) is only there, and `ish_2d_bl_2_3` passes `-z 1` only here.
+`myregfun4.py` is the same file except for three options: the SyN gradient step of `ish_state2` (0.05) can be set
+with the environment variable `ISH_SYN_STEP` there, `ish_state2_slice` (SyN gradient step 0.03) is only there, and
+`ish_2d_bl_2_3` passes `-z 1` only here.
 """
 import ants as ants
 
@@ -1279,8 +1280,8 @@ def myreg(
             args.append("-x")
             args.append("[NA,NA]")
     # ------------------------------------------------------------
-    # ISH option. Gene section to backlit section (2D): SyN with gradient step 0.05 (0.01 in myregfun4.py, which
-    # the scripts of state 2 of align_ish import).
+    # ISH option. Gene section to backlit section (2D): SyN with gradient step 0.05 (myregfun4.py, which
+    # the scripts of state 2 of align_ish import, reads the step from ISH_SYN_STEP).
     # Fixed images of the metric: fixed (weight 1), CMPFIL (0.25), BL0 (0.25), BL2 (0.25).
     elif type_of_transform == "ish_state2":
         args = [

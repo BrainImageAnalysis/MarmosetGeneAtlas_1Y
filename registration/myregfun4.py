@@ -18,8 +18,11 @@ Use:
     ants.registration = myreg
 Used by `registration/2D/regme_*_antspy2*.py`.
 
-`myregfun3.py` is the same file except for three options: `ish_state2` has a SyN gradient step of 0.01 here and
-0.05 there, `ish_state2_slice` (SyN gradient step 0.03) is only here, and `ish_2d_bl_2_3` passes `-z 1` only there.
+The SyN gradient step of `ish_state2` is 0.05; the environment variable `ISH_SYN_STEP` sets another value
+(`registration/2D/syn_gradient_steps.tsv` lists the value of each compartment of the atlas).
+
+`myregfun3.py` is the same file except for three options: `ish_state2` has a fixed SyN gradient step of 0.05 there,
+`ish_state2_slice` (SyN gradient step 0.03) is only here, and `ish_2d_bl_2_3` passes `-z 1` only there.
 """
 import ants as ants
 
@@ -1281,7 +1284,8 @@ def myreg(
             args.append("[NA,NA]")
 
     # ------------------------------------------------------------
-    # ISH option. Gene section to backlit section (2D): SyN with gradient step 0.01 (state 2 of align_ish).
+    # ISH option. Gene section to backlit section (2D): SyN (state 2 of align_ish). Gradient step 0.05, or the
+    # value of the environment variable ISH_SYN_STEP.
     # Fixed images of the metric: fixed (weight 1), CMPFIL (0.25), BL0 (0.25), BL2 (0.25).
     elif type_of_transform == "ish_state2":
         args = [
@@ -1302,7 +1306,7 @@ def myreg(
             "-m",
             "Mattes[%s,%s,0.25]" % (BL2, m),
             "-t",
-            "%s[0.01,3,0]" % ('SyN'),
+            "SyN[%s,3,0]" % os.environ.get("ISH_SYN_STEP", "0.05"),
             "-c",
             "[1000x1000x1000x200x100, 1.e-50, 500]",
             "-s",

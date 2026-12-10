@@ -19,9 +19,9 @@ Command line:
 All images are read with a pixel spacing of 1.
 `ants.registration` and `ants.apply_transforms` are replaced by `myreg` (`registration/myregfun4.py`) and
 `myapply` (`registration/myapply3.py`).
-Transform type `ish_state2`: SyN (gradient step 0.01), shrink factors 32, 16, 8, 4 and 2. The moving image is
-compared (Mattes mutual information) with four fixed images: FIXED_N (weight 1), CMPFIL_N (0.25), BL0_N (0.25)
-and BL2_N (0.25).
+Transform type `ish_state2`: SyN (gradient step 0.05, or the value of the environment variable `ISH_SYN_STEP`),
+shrink factors 32, 16, 8, 4 and 2. The moving image is compared (Mattes mutual information) with four fixed
+images: FIXED_N (weight 1), CMPFIL_N (0.25), BL0_N (0.25) and BL2_N (0.25).
 The registered section is written on the grid of the fixed image with linear interpolation; pixels that fall
 outside the moving image get the value 1.
 

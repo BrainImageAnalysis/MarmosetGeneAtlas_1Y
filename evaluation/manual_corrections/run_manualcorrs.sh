@@ -9,6 +9,8 @@
 #       the folder that holds the data folders, default ~/projects_mnt/)
 #   $2  number of parallel 2D registration jobs (default 16)
 # Inputs must already be prepared (rerun_2d.py prepare ... --root <ROOT>). Nothing is written to PROCESSED.
+# The SyN state runs with a gradient step of 0.01, the value of this comparison (ISH_SYN_STEP; the default of the
+# registration code is 0.05). Set ISH_SYN_STEP before the call to use another value.
 #
 # Steps, in this order, for each of the two compartments:
 #   1. rerun_2d.py register   2D registration of every slice to the backlit: state 0 (affine initialisation), state 1
@@ -28,6 +30,7 @@
 set -u
 V=$1; JOBS=${2:-16}
 cd "$(dirname "$0")"
+export ISH_SYN_STEP=${ISH_SYN_STEP:-0.01}
 export SHIMO_RERUN_ROOT=${SHIMO_MNT:-$HOME/projects_mnt/}ISH_reg_pipeline_rerun_noslurm/rerun_noslurm_$V/
 R=$SHIMO_RERUN_ROOT; MID=R08_0678
 LOG=run_manualcorrs_${V}_$(date +%Y%m%d).log

@@ -25,7 +25,7 @@ and BL2_N (0.25).
 The registered section is written on the grid of the fixed image with linear interpolation; pixels that fall
 outside the moving image get the value 1.
 
-`regme_gene03_antspy2.py` is the same script with the transform type `ish_state2` (gradient step 0.01).
+`regme_gene03_antspy2.py` is the same script with the transform type `ish_state2` (gradient step 0.05 or `ISH_SYN_STEP`).
 """
 import ants
 import os

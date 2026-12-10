@@ -23,7 +23,7 @@
 #   OUT        registered gene section to write (NIfTI)
 #
 # call_regme_gene02_antspy2.sh (state 1, affine), call_regme_gene03_antspy2.sh (state 2, SyN) and
-# call_regme_gene03_antspy2_slice.sh (state 2 for chosen sections, SyN with a larger gradient step) take the
+# call_regme_gene03_antspy2_slice.sh (state 2 for chosen sections, SyN with a gradient step of 0.03) take the
 # same variables and differ in the python script they run.
 #
 # The script changes to its own folder before it runs the Python script.
