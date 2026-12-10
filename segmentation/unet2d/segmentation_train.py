@@ -96,9 +96,6 @@ import torch.nn as nn
 
 import torchvision.transforms as T
 from torch.nn import functional as F
-import torchmetrics
-from torchmetrics.classification.accuracy import Accuracy
-import torchmetrics.functional
 from torch.utils.tensorboard import SummaryWriter
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, Dataset, random_split, Subset
