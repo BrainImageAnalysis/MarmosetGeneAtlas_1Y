@@ -373,7 +373,6 @@ def binned(d, c, nbins=10, stat='mean'):
     return xs, ys, ns, edges
 
 
-
 def binned_midpoint(d, c, nbins=20):
     """Binning exactly as DevelopingMouse makeQuantiles.m (Lau et al. 2021):
     nbins equiprobable bins, x = MIDPOINT of the bin edges (not the mean distance in the bin),

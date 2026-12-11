@@ -115,7 +115,6 @@ W = sparse.csr_matrix((np.exp(-((Pt[ii] - Pt[jj]) ** 2).sum(1) / (2 * 100.0 ** 2
 W = sparse.diags(1 / np.asarray(W.sum(1)).ravel()) @ W
 # sets of spot positions that are scored: spots_bmcr.csv if present, the tags of --compare, and this registration
 SETS = {}
-import os
 if os.path.exists(f'{OUTD}spots_bmcr.csv'):      # optional: positions via the subject registration + R08_0478 warp (vq_bmcr)
     SETS['subject+warp'] = pd.read_csv(f'{OUTD}spots_bmcr.csv', index_col=0).loc[ad.obs_names][['bmcr_x', 'bmcr_y', 'bmcr_z']].to_numpy()
 for tag in args.compare:

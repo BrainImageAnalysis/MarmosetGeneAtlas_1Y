@@ -99,12 +99,10 @@ print("warp : ",warp)
 trafo = trafos + TRAFO_MID + "/"+warp
 
 
-
 # Registered sections: state 3 of the 2D registration for gene compartments, state 10 for the backlit compartment.
 moving_folder = data_db+"/"+MID+"/out/"+gene+"/"+("3/" if is_gene else "10/")+"img/" 
 # Sampling grid of the stack alignment: (1, X, Y, Z, 3), positions in the section stack for every output voxel.
 warp_torch = torch.load(trafo)
-
 
 
 # Template: its affine and shape define the output space.
@@ -166,10 +164,6 @@ else:
                               align_corners=True)[0,0,...]    
 
 
-
-
-
-
 # Slices of the second template axis that the grid covers (the range used in BMCR_align.py).
 fixed_z = [93,318]
 
@@ -211,7 +205,5 @@ new_image = nib.Nifti1Image(data8, affine=THE_AFFINE_)
 new_image.header["cal_min"] = 100
 new_image.header["cal_max"] = 255
 nib.save(new_image,output_file)
-
-
 
 

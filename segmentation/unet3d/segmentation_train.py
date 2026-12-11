@@ -32,85 +32,19 @@ Usage:
 
 # Imports
 import os
-import re
-import glob
-import random
-import numpy as np
-import time
-import math
-import pickle
-import shutil
 import logging
-import tempfile
-from datetime import date
-from abc import ABC, abstractmethod
 
-import nibabel as nib
 import torch
 
 import argparse
-from argparse import ArgumentParser, Namespace
 
-import pprint
 
-import monai
-from monai.data import ImageDataset, create_test_image_3d, decollate_batch, DataLoader
-from monai.inferers import sliding_window_inference
-from monai.metrics import DiceMetric, GeneralizedDiceScore
-from monai.transforms import (
-    Activations,
-    EnsureChannelFirst,
-    AsDiscrete,
-    Compose,
-    RandRotate90,
-    RandSpatialCrop,
-    ScaleIntensity,
-)
-from monai.apps import CrossValidation
 from monai.config import print_config
-from monai.data import CacheDataset, DataLoader, create_test_image_3d
-from monai.engines import EnsembleEvaluator, SupervisedEvaluator, SupervisedTrainer
-from monai.handlers import MeanDice, StatsHandler, ValidationHandler, from_engine
-from monai.inferers import SimpleInferer, SlidingWindowInferer
-from monai.losses import DiceLoss
-from monai.networks.nets import UNet
-from monai.transforms import (
-    Activationsd,
-    EnsureChannelFirstd,
-    AsDiscreted,
-    Compose,
-    LoadImaged,
-    MeanEnsembled,
-    RandCropByPosNegLabeld,
-    RandRotate90d,
-    RandSpatialCropd,
-    ScaleIntensityd,
-    EnsureTyped,
-    VoteEnsembled,
-)
 from monai.utils import set_determinism
 
 
-import torch
-import torch.nn as nn
-
-import torchvision.transforms as T
-from torch.nn import functional as F
-from torch.utils.tensorboard import SummaryWriter
-from torch.nn import functional as F
-from torch.utils.data import DataLoader, Dataset, random_split, Subset
-from torch.utils.tensorboard import SummaryWriter
-import torchvision.transforms as transforms
 import torchvision
 
-
-import skimage
-import cv2
-from PIL import Image
-from numpy.lib import recfunctions as rfn
-import ants
-
-from IPython.display import clear_output
 
 import matplotlib.pyplot as plt
 plt.rcParams["figure.figsize"] = plt.rcParamsDefault["figure.figsize"]
@@ -181,7 +115,6 @@ def create_argparser():
     parser = argparse.ArgumentParser()
     parser.add_argument('-f', '--troubleshoot_flag', action=argparse.BooleanOptionalAction)
     return parser
-
 
 
     

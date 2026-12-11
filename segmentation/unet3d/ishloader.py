@@ -35,7 +35,6 @@ import numpy as np
 import math
 
 from PIL import Image
-import skimage
 from skimage.exposure import match_histograms
 
 from sklearn.model_selection import KFold
@@ -43,10 +42,8 @@ from sklearn.model_selection import KFold
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-import torchvision
 import torchvision.transforms as transforms
 import torchvision.transforms.functional as tf
-
 
 
 # tt converts an array to a tensor. augm_transforms is the colour augmentation of the images:
@@ -265,8 +262,6 @@ def trafo(image_stack, label_stack, train_with_transforms_flag):
     return image_stack2, label_stack2
 
 
-
-
 def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
     """Make one sample per section of a stack.
 
@@ -310,9 +305,8 @@ def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
         image_subset2, label_subset2 = trafo(image_subset, label_subset, train_with_transforms_flag)
 
 
-        if True:
-            image_subset2 = torch.permute(image_subset2, (1,2,3,0))  # [Z, C, H, W] -> [C, H, W, Z]
-            label_subset2 = torch.permute(label_subset2, (1,2,3,0))  # [Z, 1, H, W] -> [1, H, W, Z]
+        image_subset2 = torch.permute(image_subset2, (1,2,3,0))  # [Z, C, H, W] -> [C, H, W, Z]
+        label_subset2 = torch.permute(label_subset2, (1,2,3,0))  # [Z, 1, H, W] -> [1, H, W, Z]
         
         image_list.append(image_subset2)
         label_list.append(label_subset2)
@@ -321,7 +315,6 @@ def make_ministacks(image_stack, label_stack, train_with_transforms_flag):
     assert(len(image_list) == len(label_list))
 
     return image_list, label_list
-
 
 
 def make_kfolds(train_images, train_labels):

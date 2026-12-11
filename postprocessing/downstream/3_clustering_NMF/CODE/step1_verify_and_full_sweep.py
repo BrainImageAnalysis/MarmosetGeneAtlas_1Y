@@ -17,7 +17,7 @@ Writes OUTPUTS/rank_selection/full_sweep/ . Never overwrites.
   nmf_k8_full_converged_H.npy  H of the k=8 model fitted with max_iter=2000
   .saved_checked               marks that the comparison with the saved matrix is done
 """
-import os, sys, time, json
+import os, sys, time
 import numpy as np
 from sklearn.decomposition import NMF
 import sklearn

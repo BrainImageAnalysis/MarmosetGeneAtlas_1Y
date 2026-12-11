@@ -23,7 +23,6 @@ outside the moving image get the value 1.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -35,17 +34,15 @@ from myapply3 import myapply
 ants.apply_transforms = myapply
 
 
-
 def run_reg(FNAME, POSTTRAFO, FIXED_N, MOVE_N, OUT):
     """Register MOVE_N to FIXED_N, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
     # load images
-    if True:
-        move_ = nib.load(MOVE_N).get_fdata()
-        fixed_ = nib.load(FIXED_N).get_fdata()
-        move_inv = 1-move_
-        MOVE_INV = ants.from_numpy(move_inv, spacing=(1, 1))
-        MOVE = ants.from_numpy(move_, spacing=(1, 1))
-        FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
+    move_ = nib.load(MOVE_N).get_fdata()
+    fixed_ = nib.load(FIXED_N).get_fdata()
+    move_inv = 1-move_
+    MOVE_INV = ants.from_numpy(move_inv, spacing=(1, 1))
+    MOVE = ants.from_numpy(move_, spacing=(1, 1))
+    FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
     
      
     reg_cmp_2_bl_1 = ants.registration(fixed=FIXED, moving=MOVE, type_of_transform='ish_2d_bl_1',
@@ -61,7 +58,6 @@ def run_reg(FNAME, POSTTRAFO, FIXED_N, MOVE_N, OUT):
                                           verbose=False)
 
     ants.image_write(warped1, OUT)
-
 
 
 def main():

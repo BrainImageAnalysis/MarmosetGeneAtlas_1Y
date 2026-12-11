@@ -27,15 +27,12 @@ Each model is applied to the whole section in one pass (no sliding window). The 
 setting 20240617_nopretrain_reweighted2 a second sigmoid is applied to the output, as in the maps of this setting
 that went into the published average (SETTINGS, third value).
 """
-import logging
 import os
-import sys
 
 import nibabel as nib
 import numpy as np
 import torch
 
-from monai.inferers import SlidingWindowInferer
 
 from numpy.lib import recfunctions as rfn
 
@@ -45,23 +42,10 @@ from numpy.lib import recfunctions as rfn
 pipeline_root = '/path/to/ISH_reg_pipeline/'
 
 #%%
-import torch
 import torch.nn as nn
 
-import os
-import re
 import glob
-import random
-import numpy as np
-import time
-import cv2
-import pickle
-import shutil
 
-
-from PIL import Image
-
-from monai.inferers import sliding_window_inference
 
 import torchvision.transforms as transforms
 
@@ -70,7 +54,6 @@ from IPython.display import clear_output
 import matplotlib.pyplot as plt
 plt.rcParams["figure.figsize"] = (10,6)
 
-from numpy.lib import recfunctions as rfn
 #%% versions and device
 print(torch.__version__)
 print(torch.cuda.is_available())
@@ -170,7 +153,6 @@ class unet_decoder(nn.Module):
         return(out)
 
 #%% the model: encoder followed by decoder
-from IPython.display import clear_output
 
 class SegModel(nn.Module):
     """Segmentation model: `unet_encoder` followed by `unet_decoder`.

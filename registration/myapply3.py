@@ -16,7 +16,6 @@ Used by `registration/2D/regme_*_antspy2*.py`, `registration/3D/apply_avg3D_01_s
 `registration/3D/ISH_3D_recon_adult-3D.ipynb` and `evaluation/manual_corrections/rerun_2d.py`. `myregfun3.py` and
 `myregfun4.py` set `ants.apply_transforms = myapply` when they are imported.
 """
-import ants as ants
 
 __all__ = ['apply_transforms']
 

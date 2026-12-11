@@ -17,7 +17,6 @@ applied with `myapply` of `registration/myapply3.py` and the `multiLabel` interp
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -56,9 +55,8 @@ def run_reg(POSTTRAFO, REF_N, MOVE_N, OUT):
     print(f'move: x:{move_spacex},    y:{move_spacey},  z:{move_spacez}')
 
     # ANTs images with these voxel sizes and origins and the direction matrix diag(-1, -1, 1).
-    if True:
-        REF = ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(ref_spacex,ref_spacez,ref_spacey), origin=(ref_transx,ref_transz,ref_transy), direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
-        MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(move_spacex,move_spacez,move_spacey), origin=(move_transx,move_transz,move_transy), direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
+    REF = ants.from_numpy(nib.load(REF_N).get_fdata(), spacing=(ref_spacex,ref_spacez,ref_spacey), origin=(ref_transx,ref_transz,ref_transy), direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
+    MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(move_spacex,move_spacez,move_spacey), origin=(move_transx,move_transz,move_transy), direction=[[-1., 0., 0.], [0., -1., 0.], [0., 0., 1.]])
 
 
     warped = ants.apply_transforms(fixed=REF,

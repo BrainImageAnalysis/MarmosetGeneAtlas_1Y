@@ -6,7 +6,7 @@ Dataset class of the supervised segmentation trainings.
 Imported by swinunetr2d_nohistogrammatching/ishloader.py. unet2d/ishloader.py and unet3d/ishloader.py
 define the same class themselves.
 """
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import Dataset
 
 
 class ishDataset_flex(Dataset):

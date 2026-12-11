@@ -22,7 +22,7 @@ Reads, for marmoset R08_0678 and the given compartment:
   input_fixes_nomanualcorrs.csv (next to this script) and ../preprocessed_slice_comparison/slice_changes.csv
 In the tables and figures "no" = rerun without the manual corrections, "with" = rerun with them, "pub" = published.
 """
-import argparse, csv, glob, os, re, sys
+import argparse, csv, glob, os, sys
 import numpy as np, nibabel as nib
 
 MNT = os.environ.get("SHIMO_MNT", os.path.expanduser("~/projects_mnt/"))   # folder that holds the data folders (ends with "/")

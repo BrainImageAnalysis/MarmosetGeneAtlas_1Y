@@ -24,7 +24,6 @@ outside the moving image get the value 1.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -36,19 +35,17 @@ from myapply3 import myapply
 ants.apply_transforms = myapply
 
 
-
 def run_reg(POSTTRAFO, OUT, fixed_n, move_n):
     """Register move_n to fixed_n, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
     
     print('move_n:{}, fixed_n:{}'.format(move_n,fixed_n))
     # load images
 
-    if True:
-        move_ = nib.load(move_n).get_fdata()
-        fixed_ = nib.load(fixed_n).get_fdata()
+    move_ = nib.load(move_n).get_fdata()
+    fixed_ = nib.load(fixed_n).get_fdata()
         
-        MOVE = ants.from_numpy(move_, spacing=(1, 1))
-        FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
+    MOVE = ants.from_numpy(move_, spacing=(1, 1))
+    FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
 
         
     affineinit = ants.affine_initializer(FIXED, MOVE, txfn=POSTTRAFO.replace('trafo_','trafo_affineinit_')+'.txt')        
@@ -66,7 +63,6 @@ def run_reg(POSTTRAFO, OUT, fixed_n, move_n):
 
     ants.image_write(warped1, OUT)
     
-
 
 
 def main():

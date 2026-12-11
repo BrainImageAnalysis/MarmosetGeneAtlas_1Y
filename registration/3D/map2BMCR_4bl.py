@@ -98,7 +98,6 @@ print("warp : ",warp)
 trafo = trafos + TRAFO_MID + "/"+warp
 
 
-
 # Registered backlit sections: state 10 of the 2D registration.
 moving_folder = data_db+"/"+MID+"/out/"+gene+"/10/img/"
 # Sampling grid of the stack alignment: (1, X, Y, Z, 3), positions in the section stack for every output voxel.
@@ -124,7 +123,6 @@ sections = glob.glob(moving_folder+"/img_*.nii.gz")
 sections.sort(reverse=True)
 
 
-
 # Stack the sections: (shape_2D[1], number of sections, shape_2D[0]); each section is rotated by 90 degrees.
 for indx,s in enumerate(sections):
     section = torch.tensor(nib.load(s).get_fdata(dtype=np.float32))
@@ -141,10 +139,6 @@ img3D_warped = torch.nn.functional.grid_sample(
                           mode = "bilinear",
                           padding_mode = "border",
                           align_corners=True)[0,0,...]    
-
-
-
-
 
 
 # Slices of the second template axis that the grid covers (the range used in BMCR_align.py).
@@ -188,7 +182,5 @@ new_image = nib.Nifti1Image(data8, affine=THE_AFFINE_)
 new_image.header["cal_min"] = 100
 new_image.header["cal_max"] = 255
 nib.save(new_image,output_file)
-
-
 
 

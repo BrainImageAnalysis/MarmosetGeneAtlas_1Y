@@ -33,7 +33,6 @@ import matplotlib.pyplot as plt
 import numpy as np, pandas as pd
 from matplotlib.gridspec import GridSpecFromSubplotSpec
 from matplotlib.lines import Line2D
-from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import duplicate_gene_consistency as base  # noqa: E402

@@ -272,7 +272,7 @@ def load_models(family, device):
 # ----------------------------------------------------------------------------------------------- preprocessing
 def load_stack_float(fs):
     """load_stack_nolabels(): (n, H, W, 3) float32 in [0, 1]."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     from numpy.lib import recfunctions as rfn
     out = None
     for i, f in enumerate(fs):
@@ -433,7 +433,7 @@ def pad_to(a, shape):
 def cmd_average(a):
     """average: mean of the 50 model outputs of each slice (smaller contrastive outputs are zero-padded, see pad_to)
     -> prob/imgRGB_<X>.nii.gz (float32)."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     rgb, out = dirs(a)
     fs = input_files(rgb)
     od = f"{out}prob/"
@@ -459,7 +459,7 @@ def cmd_average(a):
 # ----------------------------------------------------------------------------------------------- stack
 def save_uint8_like(arr, path, affine, header=None):
     """Save a float volume the way the notebooks do (nibabel picks the uint8 scaling)."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     ni = nib.Nifti1Image(arr, affine, header)
     ni.set_data_dtype(np.uint8)
     nib.save(ni, new_file(path))
@@ -468,7 +468,7 @@ def save_uint8_like(arr, path, affine, header=None):
 def cmd_stack(a):
     """stack: build the subject-space volumes from prob/ and write them to 3D/: img_unmasked.nii.gz, img.nii.gz
     (tissue-masked; only if a 2D tissue mask with the shape of the stack exists) and subject_map.nii.gz."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     rgb, out = dirs(a)
     fs = sorted(glob.glob(f"{out}prob/imgRGB_*.nii.gz"))
     if len(fs) != len(input_files(rgb)):
@@ -573,7 +573,7 @@ def cmd_run(a):
 # ----------------------------------------------------------------------------------------------- compare
 def _load(p):
     """Image as a float64 array; of an RGB image the first channel."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     from numpy.lib import recfunctions as rfn
     x = np.asanyarray(nib.load(p).dataobj)
     if x.dtype.names:
@@ -599,7 +599,7 @@ def _diff(rerun, pub, y=None):
 def cmd_compare(a):
     """compare: compare every stage that exists (model outputs, prob, 3D volumes) with the published files. Writes
     compare_with_published_<time>.csv in the output folder and prints a summary per family and stage."""
-    import numpy as np, nibabel as nib
+    import numpy as np
     rgb, out = dirs(a)
     rows = []
     # the published folder of each model for this compartment (one directory listing per model, not per file)

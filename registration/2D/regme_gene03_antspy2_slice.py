@@ -30,7 +30,6 @@ outside the moving image get the value 1.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -42,26 +41,24 @@ from myapply3 import myapply
 ants.apply_transforms = myapply
 
 
-
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
     """Register MOVE_N to FIXED_N, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
 
     
-    if True:
-        move_ = nib.load(MOVE_N).get_fdata()
-        fixed_ = nib.load(FIXED_N).get_fdata()
+    move_ = nib.load(MOVE_N).get_fdata()
+    fixed_ = nib.load(FIXED_N).get_fdata()
         
-        MOVE = ants.from_numpy(move_, spacing=(1, 1))
-        FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
-        BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
-        BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
-        CMPFIL = ants.from_numpy(nib.load(CMPFIL_N).get_fdata(), spacing=(1, 1))
+    MOVE = ants.from_numpy(move_, spacing=(1, 1))
+    FIXED = ants.from_numpy(fixed_, spacing=(1., 1.))
+    BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
+    BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
+    CMPFIL = ants.from_numpy(nib.load(CMPFIL_N).get_fdata(), spacing=(1, 1))
         
-        move_t = 1-move_
-        fixed_t = 1-fixed_
+    move_t = 1-move_
+    fixed_t = 1-fixed_
         
-        MOVE_T = ants.from_numpy(move_t, spacing=(1, 1))
-        FIXED_T = ants.from_numpy(fixed_t, spacing=(1., 1.))
+    MOVE_T = ants.from_numpy(move_t, spacing=(1, 1))
+    FIXED_T = ants.from_numpy(fixed_t, spacing=(1., 1.))
     
 
     
@@ -82,8 +79,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, CMPFIL_N, MOVE_N, OUT):
                                   verbose=True)
 
     ants.image_write(warped3, OUT)
-
-
 
 
 def main():

@@ -18,7 +18,6 @@ interpolation; voxels that fall outside the moving stack get the value 1.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 

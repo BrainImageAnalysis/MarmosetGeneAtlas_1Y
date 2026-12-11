@@ -102,7 +102,6 @@ print("warp : ",warp)
 trafo = trafos + TRAFO_MID + "/"+warp
 
 
-
 # Segmentation maps of the sections of this compartment.
 moving_folder = seg_db+"/"+MID+"/"+gene+"_state3/"
 # Sampling grid of the stack alignment: (1, X, Y, Z, 3), positions in the section stack for every output voxel.
@@ -169,10 +168,6 @@ else:
                               align_corners=True)[0,0,...]    
 
 
-
-
-
-
 # Slices of the second template axis that the grid covers (the range used in BMCR_align.py).
 fixed_z = [93,318]
 
@@ -214,7 +209,5 @@ new_image = nib.Nifti1Image(data8, affine=THE_AFFINE_)
 new_image.header["cal_min"] = 100
 new_image.header["cal_max"] = 255
 nib.save(new_image,output_file)
-
-
 
 

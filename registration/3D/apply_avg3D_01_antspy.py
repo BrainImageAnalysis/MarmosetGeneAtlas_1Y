@@ -20,7 +20,6 @@ matrix diag(-1, -1, 1) (`load_with_geometry`); their values are not rescaled. Th
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 

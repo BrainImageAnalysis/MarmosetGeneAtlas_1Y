@@ -8,7 +8,7 @@ This module provides:
   * ish_at_spots(patch, reg) every ISH segmentation map (bmcr_map) read at the spots, cached in outputs/aua1/
   * gene_table(...)          Visium gene <-> ISH stack pairs with the 'informative' flags
 """
-import os, glob
+import os
 import numpy as np, pandas as pd, scanpy as sc
 from scipy.spatial import cKDTree
 from scipy import sparse

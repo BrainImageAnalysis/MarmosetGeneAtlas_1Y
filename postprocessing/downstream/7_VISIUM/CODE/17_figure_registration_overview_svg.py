@@ -26,7 +26,7 @@ Outputs: figures/aua1/fig_main_registration_overview_3922_724_AuA1_<reg>.svg (+ 
 """
 import argparse, json, re, warnings
 warnings.filterwarnings('ignore')
-import numpy as np, pandas as pd, nibabel as nib, anndata as an, h5py
+import numpy as np, nibabel as nib, anndata as an, h5py
 from PIL import Image
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D

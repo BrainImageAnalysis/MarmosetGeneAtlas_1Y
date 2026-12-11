@@ -48,20 +48,16 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 import monai
-from monai.config import print_config
 from monai.losses import DiceLoss
-from monai.networks.nets import UNet
 from monai.transforms import (
     Activations,
     AsDiscrete,
     Compose,
 )
 from monai.inferers import sliding_window_inference
-from monai.metrics import DiceMetric, GeneralizedDiceScore
+from monai.metrics import DiceMetric
 
 import matplotlib.pyplot as plt
-
-
 
 
 class TrainLoop():
@@ -92,17 +88,16 @@ class TrainLoop():
         """
         print(f'in train for {index} ----------------------------------------')
         # model; its output is one logit map per sample
-        if True:
-            model = monai.networks.nets.UNet(
-                    spatial_dims=3,
-                    in_channels=3,
-                    out_channels=1,
-                    kernel_size=3,
-                    up_kernel_size=3,
-                    channels=(16,32,64),
-                    strides=(2,2),
-                    num_res_units=2,
-                ).to(self.device)
+        model = monai.networks.nets.UNet(
+                spatial_dims=3,
+                in_channels=3,
+                out_channels=1,
+                kernel_size=3,
+                up_kernel_size=3,
+                channels=(16,32,64),
+                strides=(2,2),
+                num_res_units=2,
+            ).to(self.device)
     
             
         # Dice loss on the sigmoid of the logits

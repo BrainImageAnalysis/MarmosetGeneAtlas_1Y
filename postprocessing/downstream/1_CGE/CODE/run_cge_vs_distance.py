@@ -15,7 +15,7 @@ outputs (results folder: 1_CGE/OUTPUTS/onestack, or the environment variable CGE
          <results folder>/<atlas>/  (+ CGE_vs_distance_<atlas>.ipynb, the executed notebook)
          <results folder>/summary_all_atlases.csv
 """
-import os, sys, json, glob, argparse, time
+import os, json, glob, argparse, time
 import nbformat
 from nbclient import NotebookClient
 

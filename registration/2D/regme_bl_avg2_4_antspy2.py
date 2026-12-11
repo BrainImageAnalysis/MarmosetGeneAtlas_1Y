@@ -34,7 +34,6 @@ same arguments.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -49,12 +48,11 @@ ants.apply_transforms = myapply
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
     """Register MOVE_N to FIXED_N, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
 
-    if True:
-        MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
-        FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
-        BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
-        BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
-        BLFIL = ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1))
+    MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
+    FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
+    BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
+    BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
+    BLFIL = ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1))
 
     
     PRETRAFO_MERGED = POSTTRAFO+'_merged.nii.gz'
@@ -77,8 +75,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
                                   verbose=True)
 
     ants.image_write(warped4, OUT)
-
-
 
 
 def main():

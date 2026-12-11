@@ -48,20 +48,16 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 import monai
-from monai.config import print_config
 from monai.losses import DiceLoss
-from monai.networks.nets import UNet
 from monai.transforms import (
     Activations,
     AsDiscrete,
     Compose,
 )
 from monai.inferers import sliding_window_inference
-from monai.metrics import DiceMetric, GeneralizedDiceScore
+from monai.metrics import DiceMetric
 
 import matplotlib.pyplot as plt
-
-
 
 
 class TrainLoop():

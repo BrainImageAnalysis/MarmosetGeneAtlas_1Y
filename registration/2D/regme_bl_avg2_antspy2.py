@@ -30,7 +30,6 @@ arguments and run SyN.
 import ants
 import os
 import sys
-import numpy as np
 import nibabel as nib
 import argparse
 
@@ -41,18 +40,16 @@ from myapply3 import myapply
 ants.apply_transforms = myapply
 
 
-
 def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
     """Register MOVE_N to FIXED_N, write the transform with the prefix POSTTRAFO and the registered section to OUT."""
 
-    if True:
-        MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
-        FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
-        MOVE_T = ants.from_numpy(1.-nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
-        FIXED_T = ants.from_numpy(1.-nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
-        BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
-        BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
-        BLFIL = ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1))
+    MOVE = ants.from_numpy(nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
+    FIXED = ants.from_numpy(nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
+    MOVE_T = ants.from_numpy(1.-nib.load(MOVE_N).get_fdata(), spacing=(1, 1))
+    FIXED_T = ants.from_numpy(1.-nib.load(FIXED_N).get_fdata(), spacing=(1., 1.))
+    BL0 = ants.from_numpy(nib.load(BL0_N).get_fdata(), spacing=(1, 1))
+    BL2 = ants.from_numpy(nib.load(BL2_N).get_fdata(), spacing=(1., 1.))
+    BLFIL = ants.from_numpy(nib.load(BLFIL_N).get_fdata(), spacing=(1, 1))
     
     
     reg_bl_2 = ants.registration(fixed=FIXED, moving=MOVE, type_of_transform='ish_2d_bl_2',
@@ -75,8 +72,6 @@ def run_reg(PRETRAFO, POSTTRAFO, BL0_N, BL2_N, FIXED_N, BLFIL_N, MOVE_N, OUT):
 
     print('saved:',OUT)
     
-
-
 
 
 def main():

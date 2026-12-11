@@ -20,15 +20,10 @@ import os
 # List of the neonatal image stacks (one folder path per line; see the docstring above). Set this to your own
 # file, or set the environment variable P0_STACK_LIST.
 P0_STACK_LIST = os.environ.get('P0_STACK_LIST', '/home/username/shimogori/shimogori_P0/p0_char_screen_list.txt')
-import re
 import glob
-import random
 import numpy as np
-import time
 
-import cv2
 from PIL import Image
-import skimage
 
 import pprint
 

@@ -24,12 +24,8 @@ Run:  python evaluate_seg5_mydice.py     (no arguments)
 """
 import os
 import glob
-import nibabel as nib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import csv
-import sklearn.metrics
 import torch
 import cv2
 
@@ -89,8 +85,6 @@ def main():
     # manual annotation images
     manual_idir = os.path.join(here, '..', 'data', 'run2_202312', '1png') + '/'
     manual_f = sorted(glob.glob(manual_idir+'/*/*/*.png'))
-
-
 
 
     

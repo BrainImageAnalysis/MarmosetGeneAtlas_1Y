@@ -276,7 +276,7 @@ for s_ in summ:
 
 # --- Excel workbook: sheet "changes" (rows with a check are filled orange), "summary" and "how to read"
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Font, PatternFill
 wb = Workbook(); ws = wb.active; ws.title = "changes"
 ws.append(COLS)
 for c in ws[1]:
